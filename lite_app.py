@@ -82,7 +82,10 @@ class Studio(Workspace):
 
     def help(self):
         import subprocess
-        subprocess.Popen(["notepad.exe", str(BASE / "README.md")])
+        manual = self.base / "README.ko.md"
+        if not manual.is_file():
+            manual = self.base / "README.md"
+        subprocess.Popen(["notepad.exe", str(manual)])
 
     def _refresh_devices(self, state):
         from audio_io import devices

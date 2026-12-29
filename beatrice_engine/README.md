@@ -37,12 +37,12 @@ models/
 ## 이용 조건
 
 - 공식 ZIP에 포함된 JVS 모델은 [JVS corpus](https://sites.google.com/site/shinnosuketakamichi/research-topics/jvs_corpus)와 [JVS-MuSiC](https://sites.google.com/site/shinnosuketakamichi/research-topics/jvs_music)의 조건을 따릅니다. 모델 설명은 허가 없는 영리 이용을 금지합니다.
-- [공식 모델 1의 이용 약관과 다운로드](https://prj-beatrice.com/2.0.0-rc.0-official-model-1-terms.html)는 별도입니다. 약관을 직접 확인한 뒤 동의한 경우에만 받으세요. 모델 파일 재배포가 금지되며 변환 음성에는 화자별 조건이 적용됩니다.
-- 배포할 때는 플러그인과 모델을 제외하세요. Lite는 사용자가 공식 팩 설치를 선택했을 때만 원본 ZIP 다운로드를 시도합니다. 이용 약관에 대신 동의하지 않습니다.
+- [공식 모델 1의 이용 약관과 다운로드](https://prj-beatrice.com/2.0.0-rc.0-official-model-1-terms.html)는 별도입니다. 약관을 직접 확인하고 동의한 경우에만 모델을 다운로드합니다. 모델 파일 재배포가 금지되며 변환 음성에는 화자별 조건이 적용됩니다.
+- 배포할 때는 플러그인과 모델을 제외합니다. Lite는 사용자가 공식 팩 설치를 선택했을 때만 원본 ZIP 다운로드를 시도합니다. 이용 약관에 대신 동의하지 않습니다.
 
 ## 개발자용 API
 
-Windows 10/11 x64, AVX2 CPU, 64비트 Python 3.11 이상과 NumPy가 필요합니다. 커뮤니티판에서 Python 3.10을 쓰는 경우 `tomli`를 추가하면 됩니다. 플러그인은 CPU에서 실행됩니다. VST3는 이 프로세스에서 실행되므로 출처를 신뢰할 수 있는 모델만 사용하세요. 모델 검색은 플러그인을 실행하지 않습니다. 플러그인을 열기 전에 공식 Windows rc.3 바이너리의 SHA-256을 확인합니다. 다른 빌드나 버전은 호환성 검증 후에만 지원할 수 있습니다.
+Windows 10/11 x64, AVX2 CPU, 64비트 Python 3.11 이상과 NumPy가 필요합니다. 커뮤니티판에서 Python 3.10을 쓰는 경우 `tomli`를 추가하면 됩니다. 플러그인은 CPU에서 실행됩니다. VST3는 이 프로세스에서 실행되므로 출처를 신뢰할 수 있는 모델만 사용해야 합니다. 모델 검색은 플러그인을 실행하지 않습니다. 플러그인을 열기 전에 공식 Windows rc.3 바이너리의 SHA-256을 확인합니다. 다른 빌드나 버전은 호환성 검증 후에만 지원할 수 있습니다.
 
 ```python
 from pathlib import Path

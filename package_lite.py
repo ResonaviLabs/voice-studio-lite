@@ -36,6 +36,7 @@ assets/denoise/fastenhancer/manifest.json
 assets/denoise/fastenhancer/fastenhancer_t.onnx
 requirements.txt
 README.md
+README.ko.md
 NOTICE.md
 beatrice_engine/__init__.py
 beatrice_engine/_vst.py

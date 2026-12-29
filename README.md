@@ -1,124 +1,141 @@
 # Voice Studio Lite 0.3.3 Preview
 
-Windows 10/11 x64에서 마이크 음성을 실시간으로 변환하는 독립 실행판입니다. RVC v2와 Beatrice 2를 지원합니다. 커뮤니티판과 설정을 공유하지 않아요.
+**English** · [한국어](README.ko.md)
 
-**[Windows x64 전체판 다운로드](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.3.3-preview/VoiceStudio-Lite-v0.3.3-preview.zip)** · [업데이트와 SHA-256](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.3.3-preview) · [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community)
+Voice Studio Lite converts microphone audio in real time on **Windows 10/11 x64**. Use an RVC v2 model with ONNX Runtime on the CPU or a DirectML GPU, or install Beatrice 2 from the app. Lite runs independently of [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community) and keeps its own settings.
 
-*Real-time voice conversion for Windows using ONNX Runtime, DirectML or CPU. Download the full ZIP, extract all files and run `Voice Studio Lite.bat`. Bring your own RVC v2 model or install Beatrice 2 from the app.*
+**[Download for Windows x64](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.3.3-preview/VoiceStudio-Lite-v0.3.3-preview.zip)** · [Update ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.3.3-preview/VoiceStudio-Lite-v0.3.3-preview-update.zip) · [Release notes and SHA-256 checksums](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.3.3-preview)
 
-## 처음 실행하기
+<a id="처음-실행하기"></a>
 
-1. ZIP을 쓰기 가능한 짧은 경로에 전부 풀고 **Voice Studio Lite.bat**을 실행하세요. 예를 들어 `D:\VoiceLite`를 사용하세요. 인터넷이 연결돼 있으면 첫 실행 시 필요한 패키지가 설치돼요. 별도 Python이나 CUDA 설치는 필요 없어요.
-2. 왼쪽 **내 목소리 모델**에서 **RVC v2** 또는 **Beatrice 2**를 고르세요. RVC 모델이 있으면 **모델 열기**로 .pth 또는 분할 ONNX 파일을 선택하세요. 처음이라면 [Beatrice 2 설치](#beatrice-2)를 이용할 수 있어요. 신뢰할 수 있는 모델만 여세요.
-3. **성능 검사**를 누르세요. 합성 신호로 검사하고 결과를 `reports`에 저장해요. 검사 중에는 마이크와 재생 장치를 열지 않아요.
-4. **마이크 입력**과 **변환 출력**을 확인하고 **변환 시작**을 누르세요. Windows 공유 모드 WASAPI부터 사용하고 장치 오류가 나면 MME도 시험할 수 있어요. 소리 입출력 기준은 48 kHz예요.
-5. 디스코드에서 사용한다면 설치된 가상 케이블의 재생 쪽을 Lite 출력으로, 대응하는 녹음 쪽을 디스코드 입력으로 고르세요. 예를 들어 Lite에서 CABLE Input, 디스코드에서 CABLE Output을 골라요. 드라이버는 동봉하지 않아요. 직접 들을 때는 이어폰을 사용하세요.
+## Quick start
 
-## 화면과 설정
+1. Extract the **full ZIP** to a short, writable path such as `D:\VoiceLite`. Run **`Voice Studio Lite.bat`**. The first launch needs internet access to install packages. The full ZIP includes Python and runs without a separate CUDA installation.
+2. Under **내 목소리 모델** (voice model), choose an engine. For [RVC v2](#rvc-v2), click **모델 열기** and select a trusted `.pth` or split ONNX model. If you have no model, try the [Beatrice 2 installer](#beatrice-2). The ZIP contains no speaker models.
+3. Click **성능 검사** (benchmark). Lite processes synthetic audio without opening the microphone or playback devices and saves the results in `reports/`.
+4. Check **마이크 입력** (microphone) and **변환 출력** (converted output). Start with WASAPI shared mode at 48 kHz. If the devices fail to open, try MME. Click **변환 시작** (start conversion).
+5. For Discord, send Lite's output to the playback endpoint of an installed virtual cable and select its recording endpoint as the Discord input. For example, use **CABLE Input** in Lite and **CABLE Output** in Discord. The ZIP does not include a cable driver. Use headphones for monitoring.
 
-- 왼쪽에서 엔진을 바꾸면 마지막으로 쓴 모델과 블록 길이가 각각 복원돼요. RVC 연산 장치, Beatrice 모델별 화자 및 즐겨찾기도 기억해요. 마이크, 출력, 음량, 음높이, 잡음 제거는 공유해요.
-- 모델 선택 목록에는 최근에 연 파일과 `models` 폴더의 모델이 표시돼요. 외부 모델을 열어도 원본을 복사하지 않아요. 모델이나 장치를 추가했다면 **오디오 연결 → 새로고침**을 누르세요.
-- 오른쪽 **목소리**에서 음높이·포먼트·입출력 음량을 조절하세요. **초기화**는 해당 탭의 조절값을 기본으로 돌려요. 하단의 잡음 제거, 게이트, 모니터링 상태를 누르면 각 설정으로 이동해요.
-- 위쪽의 **다크 모드**로 테마를 바꿀 수 있어요. 변환을 멈출 필요가 없어요. 상단 ms 표시는 선택한 오디오 블록 길이입니다.
+**Updating from Lite 0.1.0–0.3.2**
 
-## 발화 실험
+Close Lite and back up the installation. Copy the contents of the update ZIP's `VoiceStudio-Lite` folder into the folder that contains `Voice Studio Lite.bat`. Keep `.cache`, `.venv` and `models` in place. This patch is for Lite only.
 
-RVC v2에서 **발화 실험** 탭을 열면 RMVPE와 AstraF0를 쓸 때 세 가지 효과를 실시간으로 조절할 수 있어요. 각각 0%에서 시작해요. 한 번에 하나씩 올리고 같은 문장을 말해 보세요. 0%로 내리면 해당 효과가 꺼지고 **초기화**를 누르면 세 효과가 모두 꺼져요.
+## RVC v2
 
-| 조절 | 효과 |
+| Model | How to open it |
 | --- | --- |
-| 적응형 무성음 보존 | 음높이를 찾지 못한 구간에서 소리 크기와 고주파 비율을 살펴봐요. 숨·자음으로 보이는 짧은 구간은 음높이를 덜 채워요. |
-| 말끝 자연화 | 소리가 점차 작아지는 구간에서 빈 음을 덜 채워요. 저음 보호를 쓰면 보호로 올라간 음도 최대 0.6반음까지 풀어 줘요. |
-| 미세 억양 보존 | 음높이가 안정적으로 잡힌 구간에서 작은 높낮이 차이를 최대 0.12반음까지 강조해요. 떨림이 두드러지면 강도를 낮추세요. |
+| RVC v2 `.pth` | Select a 32 or 48 kHz inference model with pitch (F0). Lite uses speaker 0. |
+| Split ONNX | Put the Voice Studio Mobile–style `.enc.onnx` and `.dec.onnx` pair in the same folder and select either file. For 32 kHz, include the matching `model.json`. Lite assumes 48 kHz if it is missing. |
 
-Lite는 기존 분석 구간의 음성·음높이·검출 신뢰도를 활용해요. 별도 모델이나 대기 버퍼를 추가하지 않아요. 세 강도와 아래의 발음 추출 방식은 RVC 모델 간에 공유하고, 변환·검사를 시작하거나 앱을 닫을 때 이 PC에 저장해요. Beatrice 2에서는 두 탭을 숨기고 효과를 적용하지 않아요.
+Lite does not support RVC v1, 40 kHz models, training checkpoints, retrieval indexes or model blending. Open only trusted models you have permission to use.
 
-## 스트리밍 발음 추출 실험
+The first time you benchmark or convert a `.pth` file, a separate CPU environment exports it to ONNX. Lite compares outputs at two input lengths and caches the result by the original file's SHA-256. It rebuilds damaged exports and repeats the export if the source or conversion format changes. Split ONNX models skip converter setup. The live engine runs without loading PyTorch.
 
-RVC v2에서 **발음 추출** 탭을 열면 변환 전이나 변환 중에 네 가지 방식을 고를 수 있어요. 피치 추출기는 그대로 유지해요. 다음 변환에서 선택한 방식을 다시 시도해요. 지원하지 않는 설정에서는 저장한 선택을 유지하고 이번 변환에만 기존 방식을 써요. **성능 검사**는 발화 실험 강도를 반영하고 발음 추출은 항상 기존 방식으로 검사해요.
-
-| 방식 | 계산 방법 |
-| --- | --- |
-| 기존 | 매번 전체 구간의 발음 특징을 다시 뽑아요. |
-| 균형 | 짧은 구간을 계산하면서 네 블록마다 전체를 다시 읽어요. |
-| 속도 | 최근 구간을 다시 분석하고 이전 발음 특징을 계속 재사용해요. |
-| 음질 | 두 블록에 한 번씩 전체 구간을 다시 읽어요. |
-
-Lite는 기존 ONNX 파일이 출력하는 20ms 단위 발음 특징을 재사용합니다. 무음에 가까워지거나 오디오가 끊기면 기록을 비우고 첫 발음을 전체 문맥으로 계산합니다. 기기와 발음에 따라 소리와 처리 시간이 달라져요. 기한 초과가 늘거나 소리가 달라지면 기존을 누르세요.
-
-CPU는 같은 ONNX 세션을 사용해요. 발음 분석에 DirectML을 쓴다면 변환 시작 전에 **발음 추출 → GPU 실험 준비 (추가 메모리 사용)**를 켜세요. 마이크를 열기 전에 짧은 구간용 세션 하나를 추가로 준비하고, 변환을 정지하면 해제해요. 이 옵션은 앱을 열 때마다 꺼져 있어요. GPU 메모리가 부족하거나 준비 중에 종료되면 옵션을 끄고 기존 방식을 사용하세요.
-
-## 구형 PC에서 시작하기
-
-1. **RVC 모델**을 쓰려면 모델 열기 → 연산 장치 → **CPU 절약 · 구형 PC**를 선택하세요. AI 잡음 제거는 끄고 블록은 **240 ms**로 시작해요. GPU 초기화와 장치별 비교를 건너뜁니다.
-2. **성능 검사**에서 기한 초과가 반복되거나 P95가 블록 길이에 가까우면 **360 ms**로 바꿔 한 번 더 검사하세요. 블록을 키우면 실제 목소리가 늦게 들려요. 그래도 중앙값이 블록보다 크면 해당 장치와 모델은 실시간 처리가 어려워요.
-3. 모델을 바꿀 수 있다면 **Beatrice 2**의 **20 ms** 블록부터 시험해 보세요. Beatrice 전용 모델과 AVX2 지원 CPU가 필요해요. RVC용 .pth 파일은 Beatrice에서 열 수 없어요. GPU가 있는 PC라면 RVC의 **자동** 모드도 비교하세요.
-4. 주변이 조용할 때 연산을 더 줄이려면 잡음 제거 탭의 **마이크 게이트**를 사용하세요. −55 dB 부근에서 시험하고, 말끝이나 작은 목소리가 잘리면 기준을 낮추거나 끄세요.
-
-### CPU 절약 모드의 차이
-
-- 과거 문맥을 320 ms에서 120 ms로, 크로스페이드를 30 ms에서 20 ms로 줄입니다. 포먼트에 맞춰 필요한 구간만 합성합니다. 음색과 연결부의 질감이 달라질 수 있어요. 기존 CPU 전용과 자동 모드는 원래 설정을 유지해요.
-- 실시간 변환 중 현재 입력, 이어질 과거 소리와 겹쳐 재생할 부분이 **모두 0**이면 RVC 추론을 쉽니다. 새 소리가 들어오는 블록부터 다시 처리합니다. 게이트를 끈 마이크가 계속 미세한 소음을 보내는 환경에서는 무음 대기로 전환되지 않을 수 있어요. 성능 검사 중에는 이 기능을 쓰지 않아요.
-- **버퍼**는 직전 출력 블록을 넣기 직전에 남은 기본 출력의 길이입니다. **기한 초과**는 처리 시간이 블록 길이를 넘긴 횟수, **출력 부족**은 기본 출력이 재생할 소리를 제때 받지 못한 횟수입니다. 장치 자체의 지연은 따로 있어요.
-
-### 시작 오류가 날 때
-
-[ONNX Runtime의 Windows 설치 안내](https://onnxruntime.ai/docs/install/)에 따라 DLL 오류가 나면 [Microsoft Visual C++ 재배포 가능 패키지(x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) 설치나 복구를 확인하세요. 패키지 설치가 끝난 뒤 ONNX Runtime을 불러오지 못해도, 기본 구성요소가 정상이라면 AI 잡음 제거를 끈 Beatrice 2를 쓸 수 있어요. 구형 Windows에서 [AVX2 감지](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent)가 안 되면 Windows 버전과 실제 CPU 지원 여부를 따로 확인하세요.
-
-## 실시간 조절
-
-Lite 0.1.0부터 0.3.2까지의 버전에서 업데이트할 때는 앱을 닫고 패치 ZIP의 VoiceStudio-Lite 폴더 안 항목을 기존 Voice Studio Lite.bat이 있는 폴더에 덮어쓰세요. 커뮤니티판에는 적용하지 마세요. `.cache`, `.venv`, `models`는 그대로 두세요. 설정은 앱을 닫거나 변환·검사를 시작할 때 로컬에 저장합니다.
-
-- **목소리**에서 입력과 출력을 따로 맞춰요. 마이크가 찢어지거나 클리핑되면 입력 음량을 내리세요. 음높이와 포먼트는 반음 단위입니다. 슬라이더를 두 번 클릭하면 해당 값만 초기화해요.
-- **잡음 제거**에서 **AI 잡음 제거**를 켜면 [FastEnhancer Tiny](https://github.com/aask1357/fastenhancer/releases/tag/onnx-48khz-v1)가 입력을 처리합니다. 처음에는 꺼져 있고, 켜면 CPU 한 스레드를 사용해요. 기본 강도는 75%예요. 말끝이나 숨이 과하게 지워지면 40~60%부터 비교하세요. 강도는 실시간으로 바꿀 수 있어요. 켜고 끌 때는 변환을 정지하세요.
-- **마이크 게이트**는 AI를 켜지 않아도 쓸 수 있어요. 기본값 −90 dB는 꺼짐입니다. 방이 조용하면 −55 dB 정도부터 시작해 보세요. 말할 때까지 잡음이 섞이는 경우에는 AI로 줄여 보세요. 속삭임이 잘리면 기준을 낮추세요.
-- **음역 · 억양**은 RVC에서만 활성화돼요. 억양 넓히기는 입력 120 Hz 위쪽의 음정 간격을 넓혀요. 과장되면 1배로 되돌리세요. 저음과 고음 보호는 설정한 기준 밖에서 음정이 더 내려가거나 올라가는 폭을 줄여요. 2배에서는 기준을 넘는 반음 간격이 절반이 돼요. 노래의 원래 음정을 유지하려면 세 배율 모두 1배로 두세요. 숨·자음 유지는 기본으로 켜져 있고, 음높이를 찾지 못한 구간이 40 ms를 넘으면 임의로 음을 채우지 않아요. Beatrice 2에서는 이 탭이 비활성화됩니다.
-- **모니터링**에서 내 이어폰을 선택하면 상대에게 보내는 변환음을 내 귀로도 들을 수 있어요. 기본 출력과 다른 장치를 선택해야 해요. 모니터 음량은 −12 dB로 시작하고 상대에게 보내는 소리에는 영향을 주지 않아요. 모니터 장치가 끊기면 기본 출력은 계속됩니다. 불필요한 경우 **사용 안 함**으로 두세요.
-
-입력 음량 → AI 잡음 제거 → 게이트 → 변환 → 출력 음량 순으로 처리해요. AI가 꺼져 있으면 잡음 제거 모델을 불러오지 않고 해당 단계의 지연도 없습니다. 켜면 강도와 관계없이 48 kHz에서 1,024샘플, 약 **21.3 ms** 지연이 추가돼요. 게이트는 5 ms 단위로 동작하며 별도 블록을 쌓지 않아요. 기준을 밑돌아도 50 ms는 유지하고 이어서 60 ms 동안 소리를 줄여요.
-
-**성능 검사**는 현재 설정으로 동작합니다. 결과 파일의 `effects`에 잡음 제거 강도, 추가 지연과 평균 연산 시간 등도 표시합니다. 신호가 전부 무음이라는 메시지가 뜨면 게이트 기준이나 AI 강도를 낮춰 보세요. 실제 모니터링과 오디오 장치의 입출력은 성능 검사에서 제외해요.
-
-## RVC 피치 추출기 선택
-
-1. 왼쪽 **RVC v2**를 고르고 모델을 엽니다. 변환 중이라면 정지하세요.
-2. **음역 · 억양 → 피치 추출기**에서 **RMVPE** 또는 **AstraF0**를 선택하세요. 모델 카드 아래의 피치 표시를 누르면 같은 탭이 열립니다. 기존 설정과 처음 실행의 기본값은 RMVPE예요.
-3. 같은 모델과 오디오 블록, 같은 연산 장치로 **성능 검사**를 실행해 보세요. 보고서의 `pitch_method`에 선택값이 저장됩니다. 속도는 전체 변환의 중앙값, P95와 기한 초과 횟수로 비교하세요. 실제로 말하면서 작은 소리와 말끝의 차이도 들어보세요.
-
-AstraF0는 앱에 포함된 ONNX 모델로 CPU 한 스레드에서 피치를 계산해요. 다른 RVC 단계는 선택한 연산 장치를 그대로 사용해요. 두 추출기는 같은 10 ms 간격으로 음높이를 구하고 같은 억양·음역 보호·숨과 자음 유지 설정을 적용해요. 기존 음성 모델을 다시 학습하거나 변환할 필요가 없어요. Beatrice 2는 자체 추출기를 사용합니다.
-
-## RVC
-
-- 음높이 정보가 있는 **RVC v2 32·48 kHz 추론용 .pth** 파일을 선택하세요. 현재는 화자 0을 사용해요. v1, 40 kHz, 학습 중 저장된 체크포인트, 인덱스, 모델 섞기는 지원하지 않아요.
-- 첫 검사나 변환을 시작하면 로컬 PC에서 별도 CPU용 변환기로 ONNX를 만들어요. 두 입력 길이에서 원본과 변환 결과를 비교하고 원본 파일의 SHA-256을 키로 저장해요. 원본 내용이나 변환 규격이 달라지면 다시 변환하고, 손상된 캐시는 다시 만들어요. 실시간 처리에는 PyTorch를 불러오지 않아요.
-- Voice Studio Mobile 방식의 **.enc.onnx와 .dec.onnx**를 같은 폴더에 두고 하나를 선택하면 변환기 설치를 건너뛰어요. 32 kHz는 해당 모델의 `model.json`이 필요해요. 이 파일이 없으면 48 kHz로 처리해요.
-- 첫 RVC 실행 시 공용 분석 모델 다운로드는 RMVPE 기준 약 709 MiB, AstraF0 기준 약 360 MiB예요. 이미 받은 모델은 재사용하고 선택하지 않은 추출기의 파일은 지우지 않아요. 선택적인 .pth 변환 환경은 이 PC에서 약 704 MiB예요. 모델마다 변환 캐시가 더 필요해요. 기본 환경은 동봉 Python과 설치된 패키지를 합쳐 이 PC에서 약 310 MiB였어요. 실시간 메모리 사용량은 모델과 장치에 따라 달라요.
-- 낮은 지연이 필요하면 먼저 240 ms에서 검사한 뒤 기한 초과가 없고 처리 여유가 충분할 때 160 → 120 → 80 ms로 줄여 보세요. 짧은 문맥과 구간 연결에 따라 발음과 음색이 달라질 수 있어요.
-
-## 내장 그래픽과 성능 검사
-
-**자동**은 CPU와 [DirectML](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html)을 통해 Windows가 인식한 GPU를 비교해요. Intel Iris Xe와 UHD, AMD Radeon, NVIDIA 등의 실제 동작은 DirectX 12 및 드라이버 지원과 모델 연산에 따라 달라요. 개별 연산은 CPU에서 실행될 수 있어요.
-
-- 발음 분석, 피치 분석, 인코더, 합성을 각각 검사해요. AstraF0 단계는 CPU만 검사해요. 각 단계는 준비 실행 1회 후 4회 중앙값을 사용해요. 출력 길이, 유한한 값, CPU 기준 상대 RMS 오차 3% 이내를 확인하고 자동 모드에서는 현재 선택보다 5% 넘게 빠른 장치로 바꿔요. 이 검사는 청감 평가를 대신할 수 없어요.
-- 첫 사용과 **성능 검사**에서 선정한 장치 조합을 저장해요. 같은 모델과 블록으로 변환할 때는 저장한 조합을 먼저 사용해요. 드라이버나 전원 설정을 바꾸면 다시 검사하세요. 초기화에 시간이 걸릴 수 있어요.
-- 특정 GPU를 직접 고르면 속도가 느려도 정상 동작한 단계는 해당 GPU에서 실행해요. 실패한 단계는 CPU로 돌려요. 자동 검사 도중 엔진이 종료되면 **CPU 전용**으로 실행하세요.
-- 선택한 조합으로 연속 40블록을 처리해요. **P95**는 처리 시간 95백분위수예요. ‘기한 초과’가 반복되거나 P95가 블록 길이에 가까우면 더 긴 블록으로 시험하세요. 장시간 열이나 게임 부하로 결과가 달라질 수 있어요.
-- **결과 폴더**에는 OS 버전, CPU와 GPU 종류, 사용 장치, 처리 시간과 메모리 등이 남아요. 사용자의 음성, 모델 이름과 경로, 오디오 장치명은 보고서에 넣지 않아요. 외부에 자동 전송하지 않아요.
-- 처리 시간이 마이크부터 귀까지의 전체 지연은 아니에요. 마이크에 한 블록이 쌓이는 시간, RVC 파형 정렬 약 30~40 ms(CPU 절약은 약 20~30 ms), 첫 블록의 처리 비용에 따라 정해지는 재생 여유 10~60 ms, 오디오 장치와 케이블의 지연이 따로 있어요.
+Allow about **310 MiB** for the base installation, **704 MiB** for the optional `.pth` converter and extra space for each model's cache. The first RVC run downloads about **709 MiB** of shared analysis models with RMVPE or **360 MiB** with AstraF0. Lite reuses existing files and keeps them when you switch trackers. Memory use depends on the model and hardware.
 
 ## Beatrice 2
 
-1. **Beatrice 2**를 선택하면 첫 설치 화면이 열려요. 기존 사용자는 **설치 관리**에서 다시 열 수 있어요. Windows x64와 AVX2를 지원하는 CPU가 필요합니다.
-2. JVS 이용 조건을 확인하세요. **공식 팩 설치**를 누르면 [Project Beatrice](https://prj-beatrice.com/)의 Windows 2.0.0-rc.3 ZIP(약 41 MB)을 받아요. 직접 다운로드가 거절되면 **공식 사이트**에서 해당 버전의 Windows 파일을 받은 뒤 **ZIP 가져오기**를 누르세요. 압축을 풀 필요가 없어요.
-3. 원본 파일의 SHA-256을 확인하고 플러그인과 JVS를 앱의 `models` 안에 설치해요. 시스템에 VST 호스트를 추가하거나 RVC용 모델을 내려받지 않아요. 다음부터는 설치한 팩을 그대로 불러와요.
-4. 왼쪽 **화자**에서 선택하거나 오른쪽 **화자 선택**에서 이름·번호를 검색하고 즐겨찾기에 추가하세요. 기본 JVS 팩에는 화자 100명이 있어요. 모델과 화자는 변환을 멈춘 뒤 바꿀 수 있어요. 처음에는 AI 잡음 제거를 끄고 20 ms로 성능 검사를 해 보세요.
-5. 다른 Beatrice 2 모델을 쓸 때는 플러그인을 먼저 준비하고, 모델 폴더를 그대로 둔 상태에서 **모델 열기**로 해당 `.toml`을 선택하세요. **ZIP 가져오기**는 Windows rc.3 원본 전용이에요.
+Beatrice 2 runs on a CPU with AVX2 support and uses its own models and pitch tracker.
 
-JVS 모델은 허가 없는 영리 이용이 제한돼요. [설치 구조와 이용 조건](beatrice_engine/README.md)을 먼저 확인하세요. 다른 모델에는 별도의 조건이 적용됩니다. 배포 ZIP에는 Beatrice 플러그인이나 목소리 모델이 들어 있지 않아요.
+1. Select **Beatrice 2**. The installer opens on first use. Reopen it through **설치 관리** (manage installation).
+2. Review the [JVS terms and installation layout](beatrice_engine/README.md). Select **공식 팩 설치** to download the official [Project Beatrice](https://prj-beatrice.com/) Windows 2.0.0-rc.3 ZIP (about 41 MB). If the download fails, get the same Windows ZIP from **공식 사이트** and select **ZIP 가져오기**. Leave the ZIP intact.
+3. Lite verifies the ZIP's SHA-256 and installs the VST3 plug-in and JVS pack under `models/`. It reuses this installation and needs no separate VST host or RVC download.
+4. Choose one of 100 JVS speakers under **화자**. Use **화자 선택** to search by name or number and save favorites. Stop conversion before changing speakers or models. Start with a **20 ms** block and AI denoising off.
+5. For another Beatrice 2 model, install the plug-in first. Leave the model folder intact and open its `.toml` through **모델 열기**. ZIP import accepts only the original Windows rc.3 archive.
 
-## 소스에서 실행하기
+Commercial use of JVS voices is restricted without permission. Other models have their own terms. The plug-in and voices are separate downloads.
 
-GitHub의 Source code ZIP에는 휴대용 Python이 포함되지 않아요. Windows용 64비트 Python 3.11과 Tcl/Tk를 설치한 뒤 프로젝트 폴더에서 PowerShell로 실행하세요. 실행용 ZIP에는 Python이 들어 있어 이 과정이 필요 없어요.
+## Audio and live controls
+
+Lite processes **input gain → AI denoising → microphone gate → conversion → output gain**.
+
+| Control | What to adjust |
+| --- | --- |
+| **목소리** (voice) | Adjust input and output gain separately. Reduce input gain if audio clips. Pitch and formant shifts use semitones. Double-click a slider to reset it, or select **초기화** to reset the current tab. |
+| **AI 잡음 제거** (AI denoising) | [FastEnhancer Tiny](https://github.com/aask1357/fastenhancer/releases/tag/onnx-48khz-v1) uses one CPU thread. Stop conversion to switch it on or off. Adjust strength live from the default 75% to 40–60% if breaths or word endings disappear. |
+| **마이크 게이트** (gate) | Works independently of AI denoising. −90 dB disables it. Try −55 dB in a quiet room. Lower the threshold if whispers get cut off. For noise during speech, try AI denoising. |
+| **모니터링** (monitoring) | Choose headphones on a device separate from the main output, or select **사용 안 함** to disable monitoring. The monitor starts at −12 dB. Its gain and disconnection do not affect the main output. |
+
+AI denoising starts off, so Lite skips loading the model and adds no denoising delay. When enabled, it adds 1,024 samples at 48 kHz (about **21.3 ms**) at any strength. The gate uses 5 ms windows with a 50 ms hold and a 60 ms fade. It adds no extra audio block.
+
+The bottom status indicators open the corresponding settings. **다크 모드** (dark mode) works during conversion. The value in ms at the top shows the selected audio block size.
+
+## Performance and latency
+
+Start RVC at **240 ms**. If processing finishes comfortably within each block, try **160 → 120 → 80 ms**. Shorter context and transitions can change pronunciation and tone.
+
+| Reading | Meaning |
+| --- | --- |
+| **중앙값 / P95** | Median and 95th-percentile processing time. If P95 approaches the block size, increase the block size and test again. |
+| **기한 초과** | Number of blocks that took longer to process than their duration. |
+| **버퍼** | Audio remaining in the main playback queue just before the last output block was added. |
+| **출력 부족** | Number of times the main output ran out of audio. |
+
+The benchmark measures 40 consecutive blocks after warm-up. It includes the current effects and speech settings, uses the original ContentVec mode and excludes device I/O and monitoring. The `effects` section records denoising strength, added delay and average processing cost. If the test signal goes silent, lower the gate threshold or denoising strength.
+
+End-to-end latency also includes collecting one input block, RVC waveform alignment (about 30–40 ms, or 20–30 ms in CPU economy mode), a 10–60 ms playback reserve based on the first block and the latency of your devices and cable. Heat and gaming load can change results.
+
+### CPU and GPU selection
+
+- **자동** (automatic) compares the CPU with GPUs that Windows exposes through [DirectML](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html). Intel Iris Xe, UHD, AMD Radeon and NVIDIA support depends on DirectX 12, the driver and model operations. Some operations may run on the CPU.
+- Lite measures content extraction, pitch tracking, encoding and synthesis separately. It uses one warm-up and the median of four runs per stage. It checks output shape, finite values and relative RMS error within 3% of the CPU result. Automatic mode switches only when a candidate cuts processing time by more than 5%. Listen to the result as well.
+- Lite saves the device selection on first use and after a benchmark. It reuses the selection for the same model and block size. Initial setup can take time. Retest after driver or power changes.
+- A manually selected GPU runs every stage that passes, even if slower. Failed stages fall back to CPU. AstraF0 always runs on CPU. If automatic selection crashes, choose **CPU 전용** (CPU only).
+
+### Older PCs
+
+Select **연산 장치 → CPU 절약 · 구형 PC** (CPU economy) for RVC, turn off AI denoising and benchmark at **240 ms**. This skips GPU initialization and comparisons. If deadlines keep slipping, try **360 ms**. Larger blocks add latency. A median above the block duration indicates that this device and model cannot keep up reliably. If available, compare automatic GPU selection or Beatrice 2 at 20 ms.
+
+Economy mode reduces past context from 320 to 120 ms and crossfade from 30 to 20 ms. It synthesizes only the span needed for the current formant shift, which may change the tone at joins. Automatic and CPU-only modes retain the original settings.
+
+During live RVC conversion, Lite can skip inference when the input, retained history and overlap are all exactly zero. It resumes with the first nonzero block. A noisy microphone may prevent this unless the gate is active. Benchmarks always run inference.
+
+### Startup errors
+
+For ONNX Runtime DLL errors, review the [Windows installation guide](https://onnxruntime.ai/docs/install/) and install or repair the [Microsoft Visual C++ Redistributable (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). If core dependencies work but ONNX Runtime fails to load, Beatrice 2 can run with AI denoising off. On older Windows builds, check the OS version and hardware support if [AVX2 detection](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent) fails.
+
+## RVC pitch and intonation
+
+Stop conversion and open **음역 · 억양 → 피치 추출기** (range and intonation → pitch tracker), or click the pitch indicator under the model card. Choose **RMVPE** (default) or **AstraF0**. Both estimate pitch every 10 ms and use the same pitch controls. You can switch without retraining or re-exporting the voice model.
+
+AstraF0 uses a bundled ONNX model on one CPU thread. The other RVC stages retain their device selections. Compare trackers with the same model, block size and device. Look for `pitch_method`, median, P95 and missed deadlines in each report. Listen for differences in soft speech and phrase endings.
+
+- **억양 넓히기** expands intervals above 120 Hz. Set it to 1× if speech sounds exaggerated.
+- Low and high guards compress pitch excursions beyond their thresholds. At 2×, they halve the excess interval in semitones. For unmodified singing intervals, leave all three ratios at 1×.
+- **숨·자음 유지** is on by default. It leaves gaps longer than 40 ms unpitched.
+
+## RVC experiments
+
+Lite shares these settings across RVC models and saves them locally when you start a benchmark or conversion, or close the app. Beatrice 2 hides both tabs.
+
+### Speech controls
+
+Under **발화 실험**, try one control at a time while repeating the same sentence. All three start at 0%. Return one to 0% to disable it or use **초기화** to turn off all three. Both trackers reuse existing audio, pitch and confidence data without an additional model or buffer.
+
+| Control | Effect |
+| --- | --- |
+| 적응형 무성음 보존 | Uses level and high-frequency energy to avoid adding pitch to short breaths or consonants. |
+| 말끝 자연화 | Fills fewer pitch gaps as the voice fades and relaxes low-pitch protection by up to 0.6 semitones. |
+| 미세 억양 보존 | Accentuates small changes in stable pitch by up to 0.12 semitones. Reduce it if the voice wavers. |
+
+### Streaming ContentVec
+
+Change **발음 추출** (content extraction) before or during conversion. This leaves the pitch tracker unchanged. Lite can reuse ONNX speech features at 20 ms intervals.
+
+| Mode | Computation |
+| --- | --- |
+| 기존 (original) | Recomputes the full window for every block. |
+| 균형 (balanced) | Updates the recent window and refreshes the full window every four blocks. |
+| 속도 (fast) | Recomputes the recent window and keeps reusing earlier features. |
+| 음질 (quality) | Refreshes the full window every two blocks. |
+
+After near-silence or an audio interruption, Lite clears the cache and analyzes the next onset with full context. Select **기존** if articulation changes or missed deadlines increase. Unsupported configurations use the original mode for the current session and retry your saved preference next time.
+
+The CPU reuses the same ONNX session. For DirectML content extraction, enable **GPU 실험 준비 (추가 메모리 사용)** before starting. Lite prepares an extra short-window session before opening the microphone and frees it when conversion stops. The option starts off each time you open Lite. If GPU memory runs low or setup fails, leave it off and use the original mode.
+
+## Run from source
+
+GitHub's source archives omit the portable interpreter. Install 64-bit Python 3.11 for Windows with Tcl/Tk, then run these commands in PowerShell from the project directory.
 
 ```powershell
 py -3.11 -m venv .venv
@@ -126,6 +143,9 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe lite_app.py
 ```
 
-## 파일 관리
+## Local files and privacy
 
-설정과 변환 파일은 앱의 `.cache`에 보관해요. 다른 사람에게 공유할 때는 배포 ZIP 원본만 전달하세요. 이미 실행한 폴더에는 모델과 개인 설정이 포함될 수 있어요. 출처와 재배포 안내는 [NOTICE.md](NOTICE.md)에 있어요.
+- The model list includes recent files and the `models/` directory. Lite opens external models in place. After adding a model or device, select **오디오 연결 → 새로고침**.
+- Lite restores each engine's last model and block size, RVC device preferences and Beatrice speakers and favorites. The engines share audio devices, gain, pitch and noise settings. Lite keeps settings and conversion caches under `.cache/`.
+- **결과 폴더** opens `reports/`. Reports include OS, CPU and GPU details, processing devices, timing and memory. They omit recordings, model names and paths, and audio device names. Lite does not upload them automatically.
+- Share the original distribution ZIP. A used installation can contain personal settings and models. See [component notices](NOTICE.md) and [converter and shared model sources](converter/NOTICE.md) for attribution and redistribution terms.

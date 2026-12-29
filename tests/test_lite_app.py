@@ -88,6 +88,19 @@ class StudioTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         return path
 
+    def test_help_prefers_korean_manual_and_falls_back_to_legacy_readme(self):
+        app = self.launch()
+        english = self.base / "README.md"
+        korean = self.base / "README.ko.md"
+        english.touch()
+        with patch("subprocess.Popen") as open_file:
+            app.help()
+            open_file.assert_called_once_with(["notepad.exe", str(english)])
+            open_file.reset_mock()
+            korean.touch()
+            app.help()
+            open_file.assert_called_once_with(["notepad.exe", str(korean)])
+
     def test_uninstalled_beatrice_opens_setup_without_starting_download(self):
         app = self.launch()
         app.kinds["beatrice"].invoke()
