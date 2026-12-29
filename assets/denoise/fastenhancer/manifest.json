@@ -1,0 +1,27 @@
+{
+  "project": "FastEnhancer",
+  "release": "onnx-48khz-v1",
+  "source_commit": "d937c70abc31c225d51a10e898fee0761fd45f0d",
+  "license": "MIT",
+  "copyright": "2025 AHN Sung Hwan",
+  "license_note": "Official repository MIT license included; the upstream 48kHz model release specifies no additional weight-specific license.",
+  "source": "https://github.com/aask1357/fastenhancer",
+  "reference_inference": "https://github.com/aask1357/fastenhancer/blob/d937c70abc31c225d51a10e898fee0761fd45f0d/scripts/test_onnx.py",
+  "sample_rate": 48000,
+  "n_fft": 1024,
+  "hop_size": 512,
+  "model_alignment_delay_samples": 512,
+  "adapter_delay_samples": 512,
+  "total_latency_samples": 1024,
+  "provider": "CPUExecutionProvider",
+  "files": {
+    "fastenhancer_t.onnx": {
+      "url": "https://github.com/aask1357/fastenhancer/releases/download/onnx-48khz-v1/fastenhancer_t.onnx",
+      "sha256": "1993a3f58ae95d959123b3d28779c2800e0f016d6f4e1177f1213144f301b89c"
+    },
+    "LICENSE": {
+      "url": "https://raw.githubusercontent.com/aask1357/fastenhancer/d937c70abc31c225d51a10e898fee0761fd45f0d/LICENSE",
+      "sha256": "38164c22720cdccceb5f0dbb8f7218dcf17bac97ac536cad2e77c33dfbc45a18"
+    }
+  }
+}

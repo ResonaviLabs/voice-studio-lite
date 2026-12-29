@@ -1,0 +1,15 @@
+{
+  "model": "AstraF0",
+  "version": "0.1.0",
+  "source": "https://github.com/KdaiP/AstraF0",
+  "revision": "f1b4d62dc9e71cae825133b83aad1dfa58d81478",
+  "license": "MIT",
+  "original_weights_sha256": "439ea8a8d2b98ae8b58ac2ea72cbe0ece6b260b7a388293943bd68bd4edbf3c1",
+  "file": "astraf0.onnx",
+  "sha256": "e1e53f92a9b8c1e541920e83e57865142c74a624d1efd2cc31bc7221837e26f3",
+  "opset": 17,
+  "sample_rate": 16000,
+  "hop": 160,
+  "frontend": "1024-point centered Hann STFT magnitude in NumPy",
+  "output": "Hz and confidence per frame, no period refinement"
+}
