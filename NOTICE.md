@@ -1,6 +1,7 @@
 # Voice Studio Lite 구성 요소
 
-- 실시간 출력용 [Resonavi Audio 0.1.0-preview.2](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.2)의 Windows x64 DLL을 전체판 및 업데이트 ZIP에 포함합니다. Copyright (c) 2027 Resonavi Labs. 재배포 시 [MIT 라이선스와 저작권 고지](audio/LICENSE)를 유지해 주세요.
+- 실시간 출력용 [Resonavi Audio 0.1.0-preview.3](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.3)의 Windows x64 DLL을 전체판 및 업데이트 ZIP에 포함합니다. Copyright (c) 2027 Resonavi Labs. 재배포 시 [MIT 라이선스와 저작권 고지](audio/LICENSE)를 유지해야 합니다.
+- 선택 사항인 Resonavi Voice SDK 프리뷰 1·2·3은 별도로 배포합니다. SDK를 재배포할 때는 해당 버전의 라이선스와 제3자 고지를 함께 유지해야 합니다.
 
 - 실행용 ZIP에 포함된 공식 Windows CPython 3.11.9와 표준 라이브러리에는 `.runtime/python/LICENSE.txt` 및 동봉 Tcl/Tk 고지가 적용됩니다. 배포 출처와 파일 정보는 ZIP 안의 `.runtime/PYTHON_RUNTIME.json`에 있습니다.
 - RVC의 원저작권 및 MIT 이용 허가 문구는 [converter/rvc/LICENSE](converter/rvc/LICENSE)에 있습니다. [변환기 출처와 공용 모델 안내](converter/NOTICE.md)를 확인하시기 바랍니다. RVC 추론은 Voice Studio Mobile의 분할 ONNX 규격과 호환됩니다.
@@ -12,8 +13,8 @@
 
 ## Resonavi Audio
 
-The full and update ZIPs include the Windows x64 DLL from [Resonavi Audio 0.1.0-preview.2](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.2). Copyright (c) 2027 Resonavi Labs. Retain the [MIT license and copyright notice](audio/LICENSE) when redistributing it.
+The full and update ZIPs include the Windows x64 DLL from [Resonavi Audio 0.1.0-preview.3](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.3). Copyright (c) 2027 Resonavi Labs. Retain the [MIT license and copyright notice](audio/LICENSE) when redistributing it.
 
 ## Optional Resonavi Voice SDK
 
-Lite can load the separately supplied Resonavi Voice SDK [Preview 2](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.2) and [Preview 1](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.1). Its DLL, plugins and common models are distributed in the SDK packages. Retain the SDK's LICENSE, NOTICE.md and third-party notices with those files. The Lite releases do not bundle the SDK, speaker checkpoints, personal settings or recordings.
+Lite can load the separately supplied Resonavi Voice SDK [Preview 3](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.3), [Preview 2](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.2) and [Preview 1](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.1). Its DLL, plugins and common models are distributed in the SDK packages. Retain the SDK's LICENSE, NOTICE.md and third-party notices with those files. The Lite releases do not bundle the SDK, speaker checkpoints, personal settings or recordings.

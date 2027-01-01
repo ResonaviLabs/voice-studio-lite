@@ -2,6 +2,8 @@
 
 [한국어](OUTPUT.ko.md) · [Per-run data](OUTPUT.csv) · [Setup](../README.md)
 
+These measurements used Lite 0.5.0 with Resonavi Audio Preview 2 and the Voice Preview 1 inference DLL. Lite 0.5.1 includes a newer audio library.
+
 With Resonavi Audio, median latency to the virtual microphone in the normal trials fell by 13.3 ms in 40 ms mode and 23.6 ms in 50 ms mode. Under stress, underrun warnings totaled 38 on the legacy path and 0 on the new path. Dips inside the received marker cores totaled 9 ms and 0 ms respectively.
 
 ## Virtual microphone measurements

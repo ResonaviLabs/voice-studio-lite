@@ -1,12 +1,14 @@
-# Voice Studio Lite 0.5.0 Preview
+# Voice Studio Lite 0.5.1 Preview
 
 **English** · [한국어](README.ko.md)
 
 Voice Studio Lite converts microphone audio in real time on **Windows 10/11 x64**. Choose the default ONNX engine, connect Resonavi Voice SDK for direct RVC inference, or install Beatrice 2 from the app. Lite runs independently of [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community) and keeps its own settings.
 
-**[Download for Windows x64](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.0-preview/VoiceStudio-Lite-v0.5.0-preview.zip)** · [Update ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.0-preview/VoiceStudio-Lite-v0.5.0-preview-update.zip) · [Release notes and SHA-256 checksums](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.5.0-preview)
+**[Download for Windows x64](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.1-preview/VoiceStudio-Lite-v0.5.1-preview.zip)** · [Update ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.1-preview/VoiceStudio-Lite-v0.5.1-preview-update.zip) · [Release notes and SHA-256 checksums](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.5.1-preview)
 
-This preview adds [Resonavi Audio](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.2) for live playback. See the [output comparison](https://github.com/ResonaviLabs/voice-studio-lite/blob/main/docs/OUTPUT.md) and the [earlier ONNX and SDK comparison](docs/SDK_COMPARISON.md).
+Lite 0.5.1 includes [Resonavi Audio Preview 3](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.3). After a long input interruption, Lite resets the expected arrival time and Audio restores its startup reserve if playback resumes without a backlog. Cancelling during output setup prevents the microphone from starting. Device failures retain their original error code, and the next status update counts any rejected output block.
+
+Earlier measurements cover [Lite 0.5.0 playback](docs/OUTPUT.md) and [Lite 0.4.0 ONNX and SDK inference](docs/SDK_COMPARISON.md).
 
 <a id="처음-실행하기"></a>
 
@@ -18,17 +20,19 @@ This preview adds [Resonavi Audio](https://github.com/ResonaviLabs/resonavi-audi
 4. Check **마이크 입력** (microphone) and **변환 출력** (converted output). Start with WASAPI shared mode at 48 kHz. If the devices fail to open, try MME. Click **변환 시작** (start conversion).
 5. For Discord, send Lite's output to the playback endpoint of an installed virtual cable and select its recording endpoint as the Discord input. For example, use **CABLE Input** in Lite and **CABLE Output** in Discord. The ZIP does not include a cable driver. Use headphones for monitoring.
 
-**Updating from Lite 0.1.0–0.4.0**
+**Updating from Lite 0.1.0–0.5.0**
 
-Close Lite and back up the installation. Copy the contents of the update ZIP's `VoiceStudio-Lite` folder into the folder that contains `Voice Studio Lite.bat`. Keep `.cache`, `.venv` and `models` in place. This patch is for Lite only.
+Close Lite and back up the installation. Copy the contents of the update ZIP's `VoiceStudio-Lite` folder into the folder that contains `Voice Studio Lite.bat`. Keep `.cache`, `.venv` and `models` in place. This patch updates Lite and its bundled Audio DLL. If you use the optional Voice SDK, update it separately.
 
 ## RVC v2
 
 ### Connect Resonavi Voice SDK
 
-1. Extract a separate [Resonavi Voice Preview 2](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.2) Windows x64 package to a new folder, or keep using an existing Preview 1 installation. **Native** supports native CPU and DirectX 12. **Full** adds CUDA, DirectML and ONNX CPU. Both require an x86-64-v3 CPU. CUDA requires an NVIDIA driver compatible with CUDA 12.8.
+1. Extract the [Resonavi Voice Preview 3](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.3) Windows x64 package to a new folder. **Native** supports native CPU and DirectX 12. **Full** adds CUDA, DirectML and ONNX CPU. Both require an x86-64-v3 CPU. CUDA requires an NVIDIA driver compatible with CUDA 12.8.
 2. Select **RVC · SDK → 폴더 선택** (choose folder). Point to the SDK root containing `SHA256SUMS` and `bin`. You can reuse an existing SDK or extract it into `sdk/` beside the Lite launcher. Lite saves the selected path locally. Choose **SDK 연결** to change it.
 3. Open your model, select an SDK device and block size and click **성능 검사**. Select the same block length on both engines for a comparison.
+
+**CUDA memory fix** — Lite still accepts Voice Previews 1 and 2. To get the memory fix, download **Voice Preview 3 Full** and select its folder using **SDK 연결**. The fix addresses RAM growth when one process repeatedly opens and closes CUDA models. The SDK keeps the synthesis module and cuBLAS loaded until that process exits. Lite already runs each stream or benchmark in a separate worker, so the impact may be small.
 
 The SDK reads speaker 0 directly from supported 32 or 48 kHz RVC v2 F0 models. It accepts uncompressed `torch.save` ZIPs up to 256 MiB with a subset of protocol 2 tensors. This skips the initial ONNX export. Opening a split ONNX pair selects **RVC · ONNX**. If a checkpoint or device is unsupported, return to **RVC · ONNX**. These settings stay outside your model files.
 
@@ -182,7 +186,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe lite_app.py
 ```
 
-`setup_audio.py` verifies the release ZIP and DLL against pinned SHA-256 values and installs only `audio/resonavi_audio.dll`. For offline setup, add `--archive .\Resonavi-Audio-0.1.0-preview.2-win-x64.zip`. Skip this step for PortAudio only.
+`setup_audio.py` verifies the release ZIP and DLL against pinned SHA-256 values and installs only `audio/resonavi_audio.dll`. For offline setup, add `--archive .\Resonavi-Audio-0.1.0-preview.3-win-x64.zip`. Skip this step for PortAudio only.
 
 ## Local files and privacy
 

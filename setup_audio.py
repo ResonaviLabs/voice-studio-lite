@@ -9,10 +9,10 @@ from zipfile import ZipFile
 
 from lite_audio import DLL, DLL_SHA256
 
-VERSION = "0.1.0-preview.2"
+VERSION = "0.1.0-preview.3"
 NAME = f"Resonavi-Audio-{VERSION}-win-x64"
 URL = f"https://github.com/ResonaviLabs/resonavi-audio/releases/download/v{VERSION}/{NAME}.zip"
-ZIP_SHA256 = "23dd1168532001485a58a8a6d9b24b5e742c3f08643a0f4a38e85a2a5414257e"
+ZIP_SHA256 = "0696bd9292468ac9566693bc32fdff4108ded78668cc443662884cf59db0b8f5"
 LICENSE_SHA256 = "0dbc647e57772ee9a51f4e9bd280dcfc74a241b89633de99625ad98f125334c7"
 
 

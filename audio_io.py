@@ -11,6 +11,18 @@ import numpy as np
 _RATE = 48000
 
 
+def _next_due(previous, receipt, interval):
+    """Follow the Voice SDK capture clock, including unflagged discontinuities."""
+    if not previous or not receipt:
+        return receipt
+    expected = previous + interval
+    offset = receipt - expected
+    if abs(offset) >= 2 * interval:
+        return receipt
+    # Truncate toward zero like C++ even when the packet was slightly early.
+    return expected + int(offset / 64)
+
+
 def devices() -> tuple[dict[str, int], dict[str, int]]:
     """List WASAPI first, followed by selectable MME compatibility endpoints."""
     import sounddevice as sd
@@ -100,7 +112,9 @@ class _Fifo:
             if self.receipt:
                 # The last packet can span blocks. Estimate the end of the
                 # block just read using the remaining samples under this lock.
-                self.completed_100ns = self.receipt - self._size * 10_000_000 // _RATE
+                self.completed_100ns = max(0, self.receipt - self._size * 10_000_000 // _RATE)
+            else:
+                self.completed_100ns = 0
             return n
 
 
@@ -275,17 +289,22 @@ class AudioLoop:
                         self.monitor_error = f"모니터 종료 오류 · {exc}"
                 monitor = None
 
-        def poll_output():
-            stats = native.poll()
+        def poll_output(*, check_device=True):
+            stats = native.poll(check_device=check_device)
             self.underruns = stats.underruns
             self.playback_drops = stats.drops
             self.cushion_ms = stats.target_frames / 48
             self.buffer_ms = stats.queued_frames / 48
 
-        def close_output():
+        def close_output(exc_type, exc, tb):
             try:
-                poll_output()
+                # Preserve the final device status even after a disconnect.
+                poll_output(check_device=False)
                 self.output_stats = native.snapshot()
+            except Exception:
+                # A secondary diagnostics error must not mask the stream failure.
+                if exc_type is None:
+                    raise
             finally:
                 native.close()
 
@@ -303,7 +322,7 @@ class AudioLoop:
                 except (ImportError, OSError, AttributeError):
                     self.output_reason = "Audio DLL 로드 실패"
             if native:
-                stack.callback(close_output)
+                stack.push(close_output)
                 self.output_backend = "resonavi"
                 due = losses = 0
                 interval = block * 10_000_000 // _RATE
@@ -312,8 +331,12 @@ class AudioLoop:
                 playback = _Playback(block, capacity)
                 output = sd.OutputStream(callback=play, **speakers)
                 stack.callback(output.close)
+            if stop.is_set():
+                return
             source = sd.InputStream(callback=record, **mic)
             stack.callback(source.close)
+            if stop.is_set():
+                return
             if self.monitor_id == self.output_id:
                 self.monitor_error = "변환 출력과 같은 장치라 모니터링을 생략했어요."
             elif self.monitor_id is not None:
@@ -330,6 +353,8 @@ class AudioLoop:
             last_input = last_output = perf_counter()
             if not native:
                 output.start()
+            if stop.is_set():
+                return
             source.start()
             x = np.empty(block, np.float32)
             while not stop.is_set():
@@ -349,20 +374,17 @@ class AudioLoop:
                     if self.monitor_error:
                         close_monitor()
                 if not capture.pull(x, exact=True):
-                    ready.wait(.05)
+                    if not ready.wait(.05) and native and not stop.is_set():
+                        # A lost render device can coincide with stalled input.
+                        native.poll()
                     continue
                 # The stats read in process() describe the previously completed block.
                 self.last_idle_block = self.idle_block
                 self.idle_block = False
                 if native:
-                    # Keep the expected capture cadence across late packets.
-                    # Track independent input clock drift and restart after loss.
-                    receipt = capture.completed_100ns
-                    if not due or self.capture_drops != losses:
-                        due, losses = receipt, self.capture_drops
-                    else:
-                        due += interval
-                        due += (receipt - due) // 64
+                    if self.capture_drops != losses:
+                        due, losses = 0, self.capture_drops
+                    due = _next_due(due, capture.completed_100ns, interval)
                     started = native.now()
                 start = perf_counter()
                 y = np.asarray(self.process(x), dtype=np.float32)
@@ -377,7 +399,10 @@ class AudioLoop:
                 self.peak = float(np.max(np.abs(y)))
                 if native:
                     poll_output()
-                    native.submit(y, min(due, started), started)
+                    if native.submit(y, min(due, started), started) is False:
+                        # Keep the pre-submit depth, but report this rejection
+                        # on the next UI tick. The next poll replaces the count.
+                        self.playback_drops += 1
                 else:
                     if playback.feed(y, self.process_ms, self.idle_block):
                         self.playback_drops += 1

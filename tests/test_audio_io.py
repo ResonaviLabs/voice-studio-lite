@@ -436,6 +436,7 @@ class _AudioDLL:
         self.devices = [(b"default", b"Cable 2", 1, 48000, 2), (b"chosen", b"Cable", 0, 48000, 2)]
         self.tick = 1_000_000
         self.closed = self.open_status = self.submit_status = self.drops = 0
+        self.hresult = 0
         self.writes = []
         self.opened = []
 
@@ -461,6 +462,9 @@ class _AudioDLL:
     def ra_now_100ns(self):
         self.tick += 100
         return self.tick
+
+    def ra_last_hresult(self):
+        return self.hresult
 
     def ra_submit(self, handle, samples, frames, due, started):
         assert handle.value == 42
@@ -535,6 +539,8 @@ class PredictiveTests(unittest.TestCase):
         self.dll.submit_status = lite_audio.RA_TIMEOUT
 
         def process(x):
+            if len(self.dll.writes) == 1:
+                self.assertEqual(loop.playback_drops, 1)
             if self.dll.writes:
                 self.dll.submit_status = 0
             if len(self.dll.writes) >= 2:
@@ -551,6 +557,35 @@ class PredictiveTests(unittest.TestCase):
         self.assertEqual(self.dll.writes[1][1], 3_000_100 - 400_000)
         self.assertEqual((loop.capture_drops, loop.playback_drops, loop.drops), (1, 1, 2))
         self.assertEqual(loop.output_stats["blocks"], 1)
+
+    def test_capture_clock_handles_unflagged_gaps_missing_timestamps_and_jitter(self):
+        # 40 ms blocks, 100 ns ticks. A late packet shifts the expected time
+        # by 1/64 of its offset. A jump of two whole intervals starts afresh.
+        receipts = (1_000_000, 1_540_000, 2_602_187, 3_002_124, 0, 3_800_000,
+                    3_400_000, 3_800_000, 4_200_000)
+        expected = (1_000_000, 1_402_187, 2_602_187, 3_002_187, 0, 3_800_000,
+                    3_400_000, 3_800_000)
+        sample = np.zeros((1920, 1), np.float32)
+
+        def packet(index):
+            self.dll.tick = receipts[index] - 100
+            self.sd.record(sample)
+            # Keep the processing time valid, even for missing or stale packets.
+            self.dll.tick = max(receipts[index], 1_000_000 + 400_000 * index)
+
+        def process(x):
+            if len(self.dll.writes) == len(expected):
+                self.stop.set()
+            else:
+                packet(len(self.dll.writes) + 1)
+            return x
+
+        self.sd.drive = lambda: packet(0)
+        loop = AudioLoop(2, 3, 1920, process)
+        loop.run(self.stop)
+        self.assertEqual(loop.capture_drops, 0)
+        self.assertEqual(tuple(due for _, due, _ in self.dll.writes), expected)
+        self.assertTrue(all(0 <= due <= start for _, due, start in self.dll.writes))
 
     def test_startup_fallback_keeps_selected_portaudio_device(self):
         self.sd.drive = self.stop.set
@@ -596,6 +631,51 @@ class PredictiveTests(unittest.TestCase):
     def test_input_start_failure_closes_native_stream(self):
         self.sd.fail = "input"
         with self.assertRaises(OSError):
+            AudioLoop(2, 3, 480, lambda x: x).run(self.stop)
+        self.assertTrue(self.sd.source.closed)
+        self.assertEqual(self.dll.closed, 1)
+
+    def test_cancel_during_open_does_not_start_microphone(self):
+        original = self.dll.ra_open
+
+        def cancel(*args):
+            self.stop.set()
+            return original(*args)
+
+        self.dll.ra_open = cancel
+        AudioLoop(2, 3, 480, lambda x: x).run(self.stop)
+        self.assertFalse(self.sd.running.is_set())
+        self.assertFalse(hasattr(self.sd, "source"))
+        self.assertEqual(self.dll.closed, 1)
+
+    def test_device_loss_while_waiting_for_input_preserves_stats(self):
+        original = self.dll.ra_get_stats
+
+        def fail(handle, p):
+            original(handle, p)
+            p._obj.last_hresult = -2004287484  # AUDCLNT_E_DEVICE_INVALIDATED
+            return 0
+
+        self.dll.ra_get_stats = fail
+        loop = AudioLoop(2, 3, 480, lambda x: x)
+        # One 50 ms wait is enough to detect the failure. A second wait
+        # would leave the user waiting for the 3 s microphone watchdog.
+        with patch("audio_io.Event") as ready:
+            ready.return_value.wait.side_effect = [False]
+            with self.assertRaisesRegex(RuntimeError, "88890004"):
+                loop.run(self.stop)
+        self.assertEqual(loop.output_stats["last_hresult"], -2004287484)
+        self.assertFalse(hasattr(self.sd, "sink"))
+        self.assertTrue(self.sd.source.closed)
+        self.assertEqual(self.dll.closed, 1)
+
+    def test_cleanup_error_does_not_replace_failed_submission(self):
+        self.sd.drive = lambda: self.sd.record(np.ones((480, 1), np.float32))
+        self.dll.submit_status = -2
+        self.dll.hresult = -2004287484
+        original = self.dll.ra_get_stats
+        self.dll.ra_get_stats = lambda *args: -1 if self.dll.writes else original(*args)
+        with self.assertRaisesRegex(RuntimeError, r"Audio .*?-2.*88890004"):
             AudioLoop(2, 3, 480, lambda x: x).run(self.stop)
         self.assertTrue(self.sd.source.closed)
         self.assertEqual(self.dll.closed, 1)

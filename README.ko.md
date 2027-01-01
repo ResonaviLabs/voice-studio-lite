@@ -1,12 +1,14 @@
-# Voice Studio Lite 0.5.0 Preview
+# Voice Studio Lite 0.5.1 Preview
 
 [English](README.md) · **한국어**
 
 Voice Studio Lite는 **Windows 10/11 x64**에서 마이크 음성을 실시간으로 변환합니다. RVC v2는 기본 ONNX 방식과 선택 사항인 Resonavi Voice SDK를 지원합니다. Beatrice 2는 앱에서 설치할 수 있습니다. Lite는 [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community/blob/main/README.ko.md)와 독립적으로 실행되며 설정을 별도로 관리합니다.
 
-**[Windows x64 전체판 다운로드](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.0-preview/VoiceStudio-Lite-v0.5.0-preview.zip)** · [업데이트 ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.0-preview/VoiceStudio-Lite-v0.5.0-preview-update.zip) · [릴리스 안내 및 SHA-256 검증값](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.5.0-preview)
+**[Windows x64 전체판 다운로드](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.1-preview/VoiceStudio-Lite-v0.5.1-preview.zip)** · [업데이트 ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.1-preview/VoiceStudio-Lite-v0.5.1-preview-update.zip) · [릴리스 안내 및 SHA-256 검증값](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.5.1-preview)
 
-이번 버전부터 실시간 출력에 [Resonavi Audio](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.2)를 사용합니다. [기존 출력과의 비교](https://github.com/ResonaviLabs/voice-studio-lite/blob/main/docs/OUTPUT.ko.md)와 [이전 버전의 ONNX·SDK 비교](docs/SDK_COMPARISON.ko.md)를 확인할 수 있습니다.
+Lite 0.5.1에는 [Resonavi Audio 프리뷰 3](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.3)이 포함됩니다. 입력이 오래 끊기면 다음 블록의 도착 시각을 다시 계산합니다. 이때 밀린 오디오가 없으면 재생 시작 시의 버퍼 여유를 다시 확보합니다. 출력 장치 준비 중에 취소하면 마이크를 시작하지 않습니다. 장치 오류가 발생하면 최초 오류 코드를 유지하며, 출력 대기열이 가득 차서 버린 블록은 다음 상태 표시에 반영합니다.
+
+기존 측정 결과는 [Lite 0.5.0 출력 비교](docs/OUTPUT.ko.md)와 [Lite 0.4.0 ONNX·SDK 비교](docs/SDK_COMPARISON.ko.md)에서 확인할 수 있습니다.
 
 ## 처음 실행하기
 
@@ -16,17 +18,19 @@ Voice Studio Lite는 **Windows 10/11 x64**에서 마이크 음성을 실시간�
 4. **마이크 입력**과 **변환 출력**을 확인합니다. 먼저 48 kHz WASAPI 공유 모드를 사용합니다. 장치가 열리지 않으면 MME를 시도합니다. 설정을 마친 뒤 **변환 시작**을 누릅니다.
 5. 디스코드에서 사용하려면 설치된 가상 케이블의 재생 장치를 Lite 출력으로, 대응하는 녹음 장치를 디스코드 입력으로 지정합니다. 예를 들어 Lite에서는 **CABLE Input**, 디스코드에서는 **CABLE Output**을 선택합니다. 가상 케이블 드라이버는 별도로 설치해야 합니다. 모니터링에는 이어폰이나 헤드폰을 권장합니다.
 
-**Lite 0.1.0~0.4.0에서 업데이트하기**
+**Lite 0.1.0~0.5.0에서 업데이트하기**
 
-앱을 닫고 기존 설치 폴더를 백업합니다. 업데이트 ZIP의 `VoiceStudio-Lite` 폴더 안에 있는 파일과 폴더를 기존 `Voice Studio Lite.bat`이 있는 위치에 덮어씁니다. `.cache`, `.venv`, `models`는 그대로 둡니다. 이 패치는 Lite 전용입니다.
+앱을 닫고 기존 설치 폴더를 백업합니다. 업데이트 ZIP의 `VoiceStudio-Lite` 폴더 안에 있는 파일과 폴더를 기존 `Voice Studio Lite.bat`이 있는 위치에 덮어씁니다. `.cache`, `.venv`, `models`는 그대로 둡니다. 이 패치로 Lite와 동봉된 Audio DLL을 업데이트합니다. 선택 사항인 Voice SDK는 별도로 업데이트합니다.
 
 ## RVC v2
 
 ### RVC · SDK 선택하기
 
-1. [Resonavi Voice 프리뷰 2](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.2)의 Windows x64 ZIP을 별도로 받아 새 폴더에 풉니다. 기존 프리뷰 1도 그대로 사용할 수 있습니다. **Native**는 네이티브 CPU와 DirectX 12용입니다. **Full**에는 CUDA, DirectML과 ONNX CPU도 있습니다. 두 패키지 모두 x86-64-v3 CPU가 필요합니다. CUDA는 CUDA 12.8 호환 NVIDIA 드라이버가 필요합니다.
+1. [Resonavi Voice 프리뷰 3](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.3)의 Windows x64 ZIP을 별도로 받아 새 폴더에 풉니다. **Native**는 네이티브 CPU와 DirectX 12용입니다. **Full**에는 CUDA, DirectML과 ONNX CPU도 있습니다. 두 패키지 모두 x86-64-v3 CPU가 필요합니다. CUDA는 CUDA 12.8 호환 NVIDIA 드라이버가 필요합니다.
 2. 왼쪽에서 **RVC · SDK → 폴더 선택**을 누릅니다. `SHA256SUMS`와 `bin`이 보이는 SDK 루트를 지정합니다. 기존 SDK를 공유하거나 Lite 폴더의 `sdk/`에 풀어도 됩니다. Lite는 연결한 경로를 로컬에 저장합니다. 폴더를 바꾸려면 **SDK 연결**을 사용합니다.
 3. 호환되는 음성 모델을 열고 **SDK 연산 장치**와 **오디오 블록**을 선택한 뒤 **성능 검사**를 실행합니다. 같은 모델의 ONNX 결과와 비교할 때는 두 방식 모두 같은 블록 길이를 선택합니다.
+
+**CUDA 메모리 수정** — 기존 Voice 프리뷰 1·2도 계속 사용할 수 있습니다. 메모리 수정을 적용하려면 **Voice 프리뷰 3 Full**을 받고 **SDK 연결**에서 새 폴더를 선택합니다. 같은 프로세스에서 CUDA 모델을 반복해서 열고 닫을 때 RAM 사용량이 늘어나던 문제를 수정했습니다. 합성 모듈과 cuBLAS는 프로세스 종료까지 메모리에 유지됩니다. Lite는 변환이나 성능 검사마다 별도 프로세스를 실행하므로 체감 차이가 작을 수 있습니다.
 
 SDK는 32 또는 48 kHz RVC v2 F0의 화자 0을 직접 읽습니다. 지원하는 `.pth` 형식은 압축하지 않은 `torch.save` ZIP, 프로토콜 2의 일부 텐서, 최대 256 MiB로 제한됩니다. SDK에서는 최초 ONNX 변환을 건너뜁니다. 분할 ONNX 파일을 열면 **RVC · ONNX**로 전환합니다. SDK가 파일이나 장치를 지원하지 않으면 **RVC · ONNX**로 돌아가 기존 방식을 사용합니다. SDK 연결과 연산 장치 설정은 모델 파일에 기록하지 않습니다.
 
@@ -80,7 +84,7 @@ AI 잡음 제거는 기본적으로 꺼져 있으며 이때는 모델을 불러�
 
 전체판과 업데이트 ZIP 모두 Resonavi Audio를 포함합니다. ONNX, SDK, Beatrice 2에서 **48 kHz 모노 또는 스테레오 WASAPI 출력**을 선택하면 다음 블록이 도착할 시점을 예측해 재생 여유를 조절합니다. 마이크 입력과 헤드폰 모니터링에는 계속 PortAudio를 사용합니다. Voice SDK를 설치하지 않아도 새 출력을 사용할 수 있습니다.
 
-변환 중 상태 표시에서 **Resonavi Audio** 또는 **기존 출력**과 그 사유를 확인할 수 있습니다. MME나 다른 출력 형식을 선택했을 때, WASAPI 장치 이름이 중복되거나 일치하지 않을 때, DLL 검증이나 출력 장치 열기에 실패했을 때는 선택한 장치에서 기존 PortAudio 출력을 사용합니다. 변환 중 출력 장치 연결이 끊기면 변환을 중단합니다. 장치를 확인하고 다시 시작하세요.
+변환 중 상태 표시에서 **Resonavi Audio** 또는 **기존 출력**과 그 사유를 확인할 수 있습니다. MME나 다른 출력 형식을 선택했을 때, WASAPI 장치 이름이 중복되거나 일치하지 않을 때, DLL 검증이나 출력 장치 열기에 실패했을 때는 선택한 장치에서 기존 PortAudio 출력을 사용합니다. 변환 중 출력 장치 연결이 끊기면 변환을 중단합니다. 장치를 확인하고 변환을 다시 시작합니다.
 
 기존 출력과 비교하려면 Lite를 닫고 설치 폴더에서 PowerShell로 다음 명령을 실행합니다. 파일 탐색기에서 평소처럼 실행하면 자동 선택으로 돌아갑니다.
 
@@ -180,7 +184,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe lite_app.py
 ```
 
-`setup_audio.py`는 릴리스 ZIP과 DLL의 SHA-256을 각각 확인한 뒤 `audio/resonavi_audio.dll`만 설치합니다. 이미 받은 ZIP을 쓰려면 `--archive .\Resonavi-Audio-0.1.0-preview.2-win-x64.zip`을 추가합니다. 기존 PortAudio 출력만 사용한다면 이 단계를 생략해도 됩니다.
+`setup_audio.py`는 릴리스 ZIP과 DLL의 SHA-256을 각각 확인한 뒤 `audio/resonavi_audio.dll`만 설치합니다. 이미 받은 ZIP을 쓰려면 `--archive .\Resonavi-Audio-0.1.0-preview.3-win-x64.zip`을 추가합니다. 기존 PortAudio 출력만 사용한다면 이 단계를 생략해도 됩니다.
 
 ## 로컬 파일과 개인정보
 

@@ -342,7 +342,7 @@ class Studio(Workspace):
         dialog.resizable(False, False)
         dialog.configure(bg=P.bg)
         tk.Label(dialog, bg=P.bg, fg=P.text, justify="left", padx=20, pady=18,
-                 text="Resonavi Voice SDK 프리뷰 1 또는 2의 압축을 풀고\nSHA256SUMS 파일과 bin 폴더가 있는 위치를 선택합니다.\n\nNative   ·   CPU와 DirectX 12\nFull        ·   CUDA, DirectML, ONNX CPU 추가\n\n모델은 RVC v2 F0의 32/48 kHz .pth를 지원합니다.").pack()
+                 text="Resonavi Voice SDK 프리뷰 3을 권장합니다. 프리뷰 1·2도 지원합니다.\nCUDA 메모리 수정은 프리뷰 3 Full에 포함됩니다.\n\n압축 해제 후 SHA256SUMS와 bin이 있는 폴더를 선택합니다.\n\nNative   ·   CPU와 DirectX 12\nFull        ·   CUDA, DirectML, ONNX CPU 추가\n\n모델은 RVC v2 F0의 32/48 kHz .pth를 지원합니다.").pack()
         buttons = tk.Frame(dialog, bg=P.bg)
         buttons.pack(fill="x", padx=18, pady=(0, 16))
 
@@ -352,7 +352,7 @@ class Studio(Workspace):
                 return
             variant = sdk_variant(self.base, sdk_root=path)
             if not variant:
-                messagebox.showerror("SDK 확인 실패", "공식 Windows x64 SDK 프리뷰 1 또는 2 폴더를 선택하세요.", parent=dialog)
+                messagebox.showerror("SDK 확인 실패", "공식 Windows x64 SDK 프리뷰 1·2·3 폴더를 선택합니다.", parent=dialog)
                 return
             dialog.destroy()
             self.sdk_root = path

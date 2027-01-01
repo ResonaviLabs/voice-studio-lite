@@ -7,7 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from setup_audio import DLL_SHA256, LICENSE_SHA256
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.5.0-preview"
+VERSION = "0.5.1-preview"
 TOP = "VoiceStudio-Lite"
 SOURCE = """
 Voice Studio Lite.bat
@@ -44,6 +44,9 @@ assets/denoise/fastenhancer/fastenhancer_t.onnx
 requirements.txt
 README.md
 README.ko.md
+docs/OUTPUT.md
+docs/OUTPUT.ko.md
+docs/OUTPUT.csv
 docs/SDK_COMPARISON.md
 docs/SDK_COMPARISON.ko.md
 NOTICE.md

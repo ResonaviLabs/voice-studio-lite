@@ -7,8 +7,8 @@ import numpy as np
 
 
 DLL = Path(__file__).resolve().parent / "audio" / "resonavi_audio.dll"
-DLL_SHA256 = "1b7022de62298bc7ae72c11e7f5b9afe8ec338f88878b0383c83568a318fd9d1"
-RA_RENDER, RA_PREDICTIVE, RA_CONVERT_RATE, RA_TIMEOUT = 2, 16, 4, 1
+DLL_SHA256 = "820cf9a2075b437ef7b57ea9988a5d52be2356294b15242b1c29afcc90c19f65"
+RA_RENDER, RA_PREDICTIVE, RA_CONVERT_RATE, RA_TIMEOUT, RA_DEVICE_ERROR = 2, 16, 4, 1, -2
 _U, _I, _Q = c.c_uint32, c.c_int32, c.c_uint64
 _Handle = c.c_void_p
 _Samples = c.POINTER(c.c_float)
@@ -51,6 +51,7 @@ def _load():
     lib = c.CDLL(str(DLL), winmode=0x800)  # LOAD_LIBRARY_SEARCH_SYSTEM32
     for name, result, args in (
         ("ra_abi_version", _U, []),
+        ("ra_last_hresult", _I, []),
         ("ra_enumerate", _I, [_U, _DeviceFn, _Handle]),
         ("ra_output_config", None, [c.POINTER(_Config), _U]),
         ("ra_open", _I, [c.POINTER(_Config), c.POINTER(_Handle)]),
@@ -67,9 +68,12 @@ def _load():
     return lib
 
 
-def _check(rc):
+def _check(rc, lib):
     if rc:
-        raise RuntimeError(f"Resonavi Audio 오류 {rc}")
+        # Query the failing call's thread-local Windows error before cleanup.
+        hr = lib.ra_last_hresult() if rc == RA_DEVICE_ERROR else 0
+        detail = f" (0x{hr & 0xffffffff:08X})" if hr else ""
+        raise RuntimeError(f"Resonavi Audio 오류 {rc}{detail}")
 
 
 def _endpoint(lib, name, channels):
@@ -84,7 +88,7 @@ def _endpoint(lib, name, channels):
             matches.append((ident, rate, count))
         return 0
 
-    _check(lib.ra_enumerate(RA_RENDER, visit, None))
+    _check(lib.ra_enumerate(RA_RENDER, visit, None), lib)
     if len(matches) != 1 or not matches[0][0]:
         raise RuntimeError("출력 장치 식별 불가")
     ident, rate, count = matches[0]
@@ -126,28 +130,31 @@ class ResonaviOutput:
         cfg.device_id = _endpoint(lib, name, channels)
         cfg.flags &= ~RA_CONVERT_RATE  # A changed mix rate must go through the compatibility path.
         stream = cls(lib, block)
-        _check(lib.ra_open(c.byref(cfg), c.byref(stream.handle)))
+        _check(lib.ra_open(c.byref(cfg), c.byref(stream.handle)), lib)
         return stream
 
-    def submit(self, samples, due_100ns, start_100ns):
+    def submit(self, samples, due_100ns, start_100ns) -> bool:
+        """Return False only when the output queue rejected this block."""
         data = np.ascontiguousarray(samples, dtype=np.float32)
         if data.shape != (self.block,):
             raise ValueError("오디오 블록 크기가 올바르지 않습니다.")
         rc = self.lib.ra_submit(self.handle, data.ctypes.data_as(_Samples), self.block, due_100ns, start_100ns)
-        if rc != RA_TIMEOUT:
-            _check(rc)
         # A full queue rejects the whole block and increments drops in the DLL.
         # Never retry it behind a newer capture.
+        if rc == RA_TIMEOUT:
+            return False
+        _check(rc, self.lib)
+        return True
 
-    def poll(self):
-        _check(self.lib.ra_get_stats(self.handle, c.byref(self.stats)))
-        if self.stats.last_hresult < 0:
+    def poll(self, *, check_device=True):
+        _check(self.lib.ra_get_stats(self.handle, c.byref(self.stats)), self.lib)
+        if check_device and self.stats.last_hresult < 0:
             raise RuntimeError(f"Resonavi Audio 출력 중단 (0x{self.stats.last_hresult & 0xffffffff:08X})")
         return self.stats
 
     def snapshot(self):
         timing = _Timing(size=c.sizeof(_Timing), abi=1)
-        _check(self.lib.ra_get_timing(self.handle, c.byref(timing)))
+        _check(self.lib.ra_get_timing(self.handle, c.byref(timing)), self.lib)
         values = {key: getattr(self.stats, key) for key, _ in _Stats._fields_}
         values.update({key: getattr(timing, key) for key, _ in _Timing._fields_[2:]})
         return values
