@@ -1,4 +1,4 @@
-"""Optional Resonavi Voice Preview 1, ABI 1. Only the conversion worker loads native code."""
+"""Optional Resonavi Voice Previews 1 and 2, ABI 1. Only the worker loads native code."""
 import ctypes as c
 import hashlib
 import os
@@ -8,12 +8,16 @@ import threading
 from live_controls import CONTENT_PROFILES
 
 
-SDK_VERSION = "0.1.0-preview.1"
+SDK_VERSION = "0.1.0-preview.2"
 # SHA256SUMS from the published Windows x64 SDKs. Never load a DLL just to
 # populate the device menu. A complete worker verifies its dependencies first.
 _MANIFESTS = {
+    # 0.1.0-preview.1
     "0a04a72a890ece0b807308e14a1f6adccbc19a07b422e7d277473d9c3d7d634e": "full",
     "0f98134aaca0f9bf72c5303a10a4e67b1d8e7c44bf668368f303655af5c1e9f0": "native",
+    # 0.1.0-preview.2
+    "17ee262dcf645719142c51b85e75d923274d276a41a2d957560b782dbebc0d63": "full",
+    "17d04d20853d9f1cb62ba9f9c657d78907210bddb496949931250d33a825057c": "native",
 }
 _DLL = "bin/resonavi_voice.dll"
 _BACKENDS = {"cuda": 0, "ort": 1, "dml": 2, "cpu": 3, "dx12": 4}
@@ -34,7 +38,7 @@ def _manifest(root):
         data = f.read(65536)
     variant = _MANIFESTS.get(hashlib.sha256(data).hexdigest())
     if not variant or not (root / _DLL).is_file():
-        raise ValueError("공식 Resonavi Voice SDK 프리뷰 1의 압축을 푼 폴더를 선택하세요.")
+        raise ValueError("공식 Resonavi Voice SDK 프리뷰 1 또는 2의 압축을 푼 폴더를 선택하세요.")
     return variant, {line[66:]: line[:64] for line in data.decode("utf8").splitlines()}
 
 
@@ -174,7 +178,7 @@ class SdkStream:
             _verify(root, self.backend, pitch_method)
             self._dll = _load(root)
         except (OSError, AttributeError) as exc:
-            raise RuntimeError("SDK 런타임을 열 수 없습니다. 프리뷰 1의 압축 해제 위치와 설치 파일을 확인하세요.") from exc
+            raise RuntimeError("SDK 런타임을 열 수 없습니다. 프리뷰 1 또는 2의 압축 해제 위치와 설치 파일을 확인하세요.") from exc
         config = _Config()
         self._dll.rv_default_config(c.byref(config))
         config.model = str(model.resolve()).encode("utf8")

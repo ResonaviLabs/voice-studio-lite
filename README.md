@@ -1,12 +1,12 @@
-# Voice Studio Lite 0.4.0 Preview
+# Voice Studio Lite 0.5.0 Preview
 
 **English** · [한국어](README.ko.md)
 
 Voice Studio Lite converts microphone audio in real time on **Windows 10/11 x64**. Choose the default ONNX engine, connect Resonavi Voice SDK for direct RVC inference, or install Beatrice 2 from the app. Lite runs independently of [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community) and keeps its own settings.
 
-**[Download for Windows x64](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.4.0-preview/VoiceStudio-Lite-v0.4.0-preview.zip)** · [Update ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.4.0-preview/VoiceStudio-Lite-v0.4.0-preview-update.zip) · [Release notes and SHA-256 checksums](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.4.0-preview)
+**[Download for Windows x64](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.0-preview/VoiceStudio-Lite-v0.5.0-preview.zip)** · [Update ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.5.0-preview/VoiceStudio-Lite-v0.5.0-preview-update.zip) · [Release notes and SHA-256 checksums](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.5.0-preview)
 
-This preview adds engine selection and per-model output volume presets. [Compare speed, memory, measured cable delay and audio output](docs/SDK_COMPARISON.md).
+This preview adds [Resonavi Audio](https://github.com/ResonaviLabs/resonavi-audio/releases/tag/v0.1.0-preview.2) for live playback. See the [output comparison](https://github.com/ResonaviLabs/voice-studio-lite/blob/main/docs/OUTPUT.md) and the [earlier ONNX and SDK comparison](docs/SDK_COMPARISON.md).
 
 <a id="처음-실행하기"></a>
 
@@ -18,7 +18,7 @@ This preview adds engine selection and per-model output volume presets. [Compare
 4. Check **마이크 입력** (microphone) and **변환 출력** (converted output). Start with WASAPI shared mode at 48 kHz. If the devices fail to open, try MME. Click **변환 시작** (start conversion).
 5. For Discord, send Lite's output to the playback endpoint of an installed virtual cable and select its recording endpoint as the Discord input. For example, use **CABLE Input** in Lite and **CABLE Output** in Discord. The ZIP does not include a cable driver. Use headphones for monitoring.
 
-**Updating from Lite 0.1.0–0.3.3**
+**Updating from Lite 0.1.0–0.4.0**
 
 Close Lite and back up the installation. Copy the contents of the update ZIP's `VoiceStudio-Lite` folder into the folder that contains `Voice Studio Lite.bat`. Keep `.cache`, `.venv` and `models` in place. This patch is for Lite only.
 
@@ -26,7 +26,7 @@ Close Lite and back up the installation. Copy the contents of the update ZIP's `
 
 ### Connect Resonavi Voice SDK
 
-1. Extract a separate [Resonavi Voice Preview 1](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.1) Windows x64 package. **Native** supports native CPU and DirectX 12. **Full** adds CUDA, DirectML and ONNX CPU. Both require an x86-64-v3 CPU. CUDA requires an NVIDIA driver compatible with CUDA 12.8.
+1. Extract a separate [Resonavi Voice Preview 2](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.2) Windows x64 package to a new folder, or keep using an existing Preview 1 installation. **Native** supports native CPU and DirectX 12. **Full** adds CUDA, DirectML and ONNX CPU. Both require an x86-64-v3 CPU. CUDA requires an NVIDIA driver compatible with CUDA 12.8.
 2. Select **RVC · SDK → 폴더 선택** (choose folder). Point to the SDK root containing `SHA256SUMS` and `bin`. You can reuse an existing SDK or extract it into `sdk/` beside the Lite launcher. Lite saves the selected path locally. Choose **SDK 연결** to change it.
 3. Open your model, select an SDK device and block size and click **성능 검사**. Select the same block length on both engines for a comparison.
 
@@ -34,7 +34,7 @@ The SDK reads speaker 0 directly from supported 32 or 48 kHz RVC v2 F0 models. I
 
 - CUDA supports 20, 40 and 50 ms blocks. Other SDK routes also support 60, 120, 160 and 240 ms. The SDK uses 120 ms of lookahead at 50 ms and 40 ms at other sizes. Account for this when comparing latency.
 - Stop SDK conversion to change formant. Pitch, gain and gate remain live. SDK CUDA allows content mode switching without the extra GPU preparation option.
-- Lite applies its existing input gain, FastEnhancer Tiny, gate and output gain once each. Denoising uses Python ONNX Runtime when enabled. Lite still uses Python for the interface and audio.
+- Lite applies input gain, FastEnhancer Tiny, gate and output gain once each. Denoising uses Python ONNX Runtime when enabled.
 
 ### RVC · ONNX
 
@@ -78,6 +78,19 @@ AI denoising starts off, so Lite skips loading the model and adds no denoising d
 
 The bottom status indicators open the corresponding settings. **다크 모드** (dark mode) works during conversion. The value in ms at the top shows the selected audio block size.
 
+### Live output
+
+Both ZIPs include Resonavi Audio. For ONNX, SDK and Beatrice 2, Lite uses it by default on a **48 kHz mono or stereo WASAPI output**. It estimates when the next block will arrive and adjusts the playback reserve. Microphone capture and the headphone monitor still use PortAudio. You can use this feature without installing the Voice SDK.
+
+During conversion the status line identifies **Resonavi Audio** or **기존 출력** (legacy) with the reason. Lite uses the existing PortAudio path on the selected device for MME, other mix formats, duplicate or unmatched WASAPI names, or if the verified DLL cannot open the output. A lost output during conversion stops the stream. Check the device and restart conversion.
+
+To compare with legacy output, close Lite and run these commands in PowerShell from its installation folder. Launch normally from Explorer to return to automatic selection.
+
+```powershell
+$env:RESONAVI_LITE_OUTPUT = 'legacy'
+& '.\Voice Studio Lite.bat'
+```
+
 ### Output volume by model
 
 On the **Voice** tab, **모델별 출력 음량** automatically remembers the last output gain for each RVC model file and each speaker in a Beatrice 2 pack. A model without saved settings starts with your previous shared output level, or 0 dB on a fresh installation.
@@ -93,11 +106,12 @@ Start RVC · ONNX at **240 ms**. If processing finishes comfortably within each 
 | **중앙값 / P95** | Median and 95th-percentile processing time. If P95 approaches the block size, increase the block size and test again. |
 | **기한 초과** | Number of blocks that took longer to process than their duration. |
 | **버퍼** | Audio remaining in the main playback queue just before the last output block was added. |
-| **출력 부족** | Number of times the main output ran out of audio. |
+| **출력 부족** | Main playback shortages. Each continuous queue shortage counts once. Legacy mode also counts PortAudio underflow flags. |
+| **누락** | Capture overflow events and discarded playback blocks. |
 
 The benchmark measures 40 consecutive blocks after warm-up. It includes the current effects and speech settings, uses the original ContentVec mode and excludes device I/O and monitoring. The `effects` section records denoising strength, added delay and average processing cost. If the test signal goes silent, lower the gate threshold or denoising strength.
 
-End-to-end latency also includes collecting one input block, RVC waveform alignment (about 30–40 ms, or 20–30 ms in CPU economy mode), a 10–60 ms playback reserve based on the first block and the latency of your devices and cable. Heat and gaming load can change results.
+End-to-end latency includes collecting one input block, engine lookahead or waveform alignment, playback reserve and device and cable delay. Resonavi Audio adjusts the reserve with a 10 ms minimum rounded up to a device period and a 40 ms maximum. Legacy mode sets 10–60 ms based on block size and initial processing time. The queue reading alone cannot measure end-to-end latency. Heat and gaming load can change results.
 
 ### ONNX CPU and GPU selection
 
@@ -159,13 +173,16 @@ The CPU reuses the same ONNX session. For DirectML content extraction, enable **
 
 ## Run from source
 
-GitHub's source archives omit the portable interpreter. Install 64-bit Python 3.11 for Windows with Tcl/Tk, then run these commands in PowerShell from the project directory.
+GitHub's source archives omit the portable interpreter and audio DLL. Install 64-bit Python 3.11 for Windows with Tcl/Tk, then run these commands in PowerShell from the project directory.
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe setup_audio.py
 .\.venv\Scripts\python.exe lite_app.py
 ```
+
+`setup_audio.py` verifies the release ZIP and DLL against pinned SHA-256 values and installs only `audio/resonavi_audio.dll`. For offline setup, add `--archive .\Resonavi-Audio-0.1.0-preview.2-win-x64.zip`. Skip this step for PortAudio only.
 
 ## Local files and privacy
 

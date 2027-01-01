@@ -37,3 +37,4 @@ phone_key.txt
 *.index
 /sdk/
 /dist/
+/audio/resonavi_audio.dll

@@ -19,7 +19,7 @@ class LiveContentTests(unittest.TestCase):
         for i in (-1, 1.5, 4, float("nan")):
             self.assertEqual(Controls(content_index=i).content_profile, "original")
 
-    def worker(self, rvc=True, gpu=False, saved=0):
+    def worker(self, rvc=True, gpu=False, saved=0, backend="resonavi"):
         selection = "original"
         engine = Mock(rate=48000, skipped_last=False, latency_samples=0)
         engine.process.side_effect = lambda x, pitch, formant: x
@@ -35,7 +35,8 @@ class LiveContentTests(unittest.TestCase):
         if route:
             route.summary.return_value = {"발음": "CPU"}
         params, events = list(Controls(content_index=saved)), Queue()
-        loop = Mock(monitor_error="", capture_drops=0, process_ms=1, underruns=0, drops=0, peak=0.,
+        loop = Mock(output_backend=backend, output_reason="사용자 선택",
+                    monitor_error="", capture_drops=0, process_ms=1, underruns=0, drops=0, peak=0.,
                     buffer_ms=1., monitor_underruns=0, over_budget=0, last_idle_block=False)
         def open_loop(mic, out, length, convert, **kwargs):
             if rvc:
@@ -60,7 +61,14 @@ class LiveContentTests(unittest.TestCase):
         self.assertEqual(audio.call_count, 1)
         self.assertFalse(any(kind == "error" for kind, _ in events.queue), list(events.queue))
         self.assertEqual(engine.process.call_count, 7)
+        labels = [v for k, v in events.queue if k == "route"]
+        self.assertEqual(len(labels), 1)
+        self.assertTrue(labels[0].startswith("Resonavi Audio" if backend == "resonavi"
+                                            else "기존 출력 (사용자 선택)"))
         return engine, [v for k, v in events.queue if k == "contentvec"]
+
+    def test_legacy_output_reason_is_reported(self):
+        self.worker(backend="legacy")
 
     def test_worker_sends_only_changes_and_recovers_rejected_request(self):
         engine, states = self.worker()

@@ -1,4 +1,6 @@
 """Drive both callback directions without querying or opening system devices."""
+import ctypes as c
+import os
 import sys
 from threading import Event, Thread, get_ident
 import unittest
@@ -7,6 +9,7 @@ from unittest.mock import patch
 import numpy as np
 
 from audio_io import AudioLoop, _Clock, _Fifo, devices
+import lite_audio
 
 
 class _Status:
@@ -98,6 +101,7 @@ class TestAudioIO(unittest.TestCase):
     def setUp(self):
         self.sd = _SoundDevice()
         self.enterContext(patch.dict(sys.modules, sounddevice=self.sd))
+        self.enterContext(patch.dict(os.environ, RESONAVI_LITE_OUTPUT="legacy"))
         self.stop = Event()
 
     def test_list_endpoints_and_mme(self):
@@ -423,6 +427,178 @@ class TestAudioIO(unittest.TestCase):
                 self.assertLessEqual(abs(y.size - x.size), 12)
                 self.assertEqual(y.dtype, x.dtype)
             self.assertLess(abs(buffered - clock.target), 60)
+
+
+class _AudioDLL:
+    """Synchronous producer side of the DLL with no audio or device access."""
+
+    def __init__(self):
+        self.devices = [(b"default", b"Cable 2", 1, 48000, 2), (b"chosen", b"Cable", 0, 48000, 2)]
+        self.tick = 1_000_000
+        self.closed = self.open_status = self.submit_status = self.drops = 0
+        self.writes = []
+        self.opened = []
+
+    def ra_enumerate(self, direction, callback, _):
+        assert direction == 2
+        for endpoint in self.devices:
+            callback(None, *endpoint)
+        return 0
+
+    def ra_output_config(self, p, frames):
+        cfg = p._obj
+        cfg.size, cfg.abi = c.sizeof(cfg), 1
+        cfg.direction, cfg.sample_rate, cfg.channels = 2, 48000, 1
+        cfg.flags, cfg.block_frames = 31, frames
+
+    def ra_open(self, p, handle):
+        cfg = p._obj
+        self.opened.append((cfg.device_id, cfg.block_frames, cfg.flags))
+        if not self.open_status:
+            handle._obj.value = 42
+        return self.open_status
+
+    def ra_now_100ns(self):
+        self.tick += 100
+        return self.tick
+
+    def ra_submit(self, handle, samples, frames, due, started):
+        assert handle.value == 42
+        self.writes.append((np.ctypeslib.as_array(samples, shape=(frames,)).copy(), due, started))
+        if self.submit_status == lite_audio.RA_TIMEOUT:
+            self.drops += 1
+        return self.submit_status
+
+    def ra_get_stats(self, handle, p):
+        stats = p._obj
+        stats.drops = self.drops
+        stats.queued_frames, stats.target_frames = 240, 480
+        stats.underruns, stats.missing_frames = 1, 97
+        return 0
+
+    def ra_get_timing(self, handle, p):
+        timing = p._obj
+        timing.blocks = len(self.writes) - self.drops
+        timing.min_margin_us, timing.predicted_waits = -7, 22
+        return 0
+
+    def ra_close(self, handle):
+        assert handle.value == 42
+        self.closed += 1
+
+
+class PredictiveTests(unittest.TestCase):
+    def setUp(self):
+        self.sd, self.dll, self.stop = _SoundDevice(), _AudioDLL(), Event()
+        self.sd.endpoints = [dict(item, default_samplerate=48000) for item in self.sd.endpoints]
+        self.enterContext(patch.dict(sys.modules, sounddevice=self.sd))
+        self.enterContext(patch.dict(os.environ, RESONAVI_LITE_OUTPUT=""))
+        self.load = self.enterContext(patch("lite_audio._load", return_value=self.dll))
+
+    def test_windows_x64_abi(self):
+        if c.sizeof(c.c_void_p) == 8:
+            self.assertEqual(tuple(c.sizeof(t) for t in (lite_audio._Config, lite_audio._Stats,
+                                                        lite_audio._Timing)), (56, 144, 152))
+
+    def test_explicit_id_timing_monitor_and_final_counters(self):
+        self.sd.drive = lambda: self.sd.record(np.ones((1440, 1), np.float32))
+
+        def process(x):
+            if len(self.dll.writes) == 1:
+                # The monitor is the only PortAudio output and has its own gain.
+                self.assertEqual(self.sd.sink.options["device"], 1)
+                np.testing.assert_array_equal(self.sd.play(480), 0)
+                np.testing.assert_array_equal(self.sd.play(480), .25)
+                self.assertEqual(loop.buffer_ms, 5)
+            if len(self.dll.writes) == 2:
+                self.stop.set()
+            return 3 * x
+
+        loop = AudioLoop(2, 3, 480, process, monitor_id=1, monitor_gain=.25)
+        loop.run(self.stop)
+        self.assertEqual(loop.output_backend, "resonavi")
+        self.assertEqual(self.dll.opened, [(b"chosen", 480, 27)])
+        self.assertEqual(len(self.dll.writes), 2)
+        self.assertEqual([due for x, due, start in self.dll.writes], [800100, 900100])
+        for x, due, start in self.dll.writes:
+            self.assertLessEqual(due, start)
+            np.testing.assert_array_equal(x, 1)
+        self.assertEqual((loop.underruns, loop.cushion_ms, loop.drops), (1, 10, 0))
+        self.assertEqual(loop.output_stats["missing_frames"], 97)
+        self.assertEqual(loop.output_stats["predicted_waits"], 22)
+        self.assertEqual(loop.output_stats["min_margin_us"], -7)
+        self.assertEqual(self.dll.closed, 1)
+        self.assertTrue(self.sd.source.closed and self.sd.sink.closed)
+
+    def test_capture_loss_reanchors_and_full_queue_does_not_retry(self):
+        self.sd.drive = lambda: self.sd.record(np.ones((480, 1), np.float32))
+        self.dll.submit_status = lite_audio.RA_TIMEOUT
+
+        def process(x):
+            if self.dll.writes:
+                self.dll.submit_status = 0
+            if len(self.dll.writes) >= 2:
+                self.stop.set()
+            elif not self.dll.writes:
+                self.dll.tick = 3_000_000
+                self.sd.record(np.ones((3000, 1), np.float32))
+            return x
+
+        loop = AudioLoop(2, 3, 480, process)
+        loop.run(self.stop)
+        self.assertFalse(hasattr(self.sd, "sink"))
+        self.assertEqual(len(self.dll.writes), 2)
+        self.assertEqual(self.dll.writes[1][1], 3_000_100 - 400_000)
+        self.assertEqual((loop.capture_drops, loop.playback_drops, loop.drops), (1, 1, 2))
+        self.assertEqual(loop.output_stats["blocks"], 1)
+
+    def test_startup_fallback_keeps_selected_portaudio_device(self):
+        self.sd.drive = self.stop.set
+        loop = AudioLoop(2, 3, 480, lambda x: x)
+        for devices in ([], self.dll.devices + [(b"second", b"Cable", 0, 44100, 1)],
+                        [(b"", b"Cable", 1, 48000, 2)], [(b"bad", b"Cable", 0, 44100, 2)],
+                        [(b"other", b"cable", 0, 48000, 2)], [(b"bad", b"Cable", 0, 48000, 1)]):
+            with self.subTest(devices=devices), patch.object(self.dll, "devices", devices):
+                self.stop.clear()
+                loop.run(self.stop)
+                self.assertEqual((loop.output_backend, self.sd.sink.options["device"]), ("legacy", 3))
+                self.assertTrue(loop.output_reason)
+                self.assertFalse(self.dll.opened)
+        self.dll.open_status = -2
+        self.stop.clear()
+        loop.run(self.stop)
+        self.assertIn("-2", loop.output_reason)
+        self.assertEqual((loop.output_backend, self.sd.sink.options["device"]), ("legacy", 3))
+        self.assertEqual(self.dll.closed, 0)
+
+    def test_mme_duplicate_name_and_opt_out_skip_loading(self):
+        self.sd.drive = self.stop.set
+        for device, policy in ((1, ""), (3, "legacy"), (3, "")):
+            self.stop.clear()
+            if device == 3 and not policy:
+                self.sd.endpoints.append(self.sd.endpoints[3].copy())
+            with patch.dict(os.environ, RESONAVI_LITE_OUTPUT=policy):
+                loop = AudioLoop(2, device, 480, lambda x: x)
+                loop.run(self.stop)
+                self.assertEqual(loop.output_backend, "legacy")
+                self.assertEqual(self.sd.sink.options["device"], device)
+        self.load.assert_not_called()
+
+    def test_device_loss_stops_without_rerouting(self):
+        self.sd.drive = lambda: self.sd.record(np.ones((480, 1), np.float32))
+        self.dll.submit_status = -2
+        with self.assertRaisesRegex(RuntimeError, "Audio"):
+            AudioLoop(2, 3, 480, lambda x: x).run(self.stop)
+        self.assertFalse(hasattr(self.sd, "sink"))
+        self.assertTrue(self.sd.source.closed)
+        self.assertEqual(self.dll.closed, 1)
+
+    def test_input_start_failure_closes_native_stream(self):
+        self.sd.fail = "input"
+        with self.assertRaises(OSError):
+            AudioLoop(2, 3, 480, lambda x: x).run(self.stop)
+        self.assertTrue(self.sd.source.closed)
+        self.assertEqual(self.dll.closed, 1)
 
 
 if __name__ == "__main__":

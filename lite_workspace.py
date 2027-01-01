@@ -8,7 +8,7 @@ from live_controls import CONTENT_PROFILES, Controls
 
 OFF = "사용 안 함"
 ECO = "CPU 절약  ·  구형 PC"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 PITCH_METHODS = ("RMVPE", "AstraF0")
 CONTENT_LABELS = {"original": "기존", "balanced": "균형", "fast": "속도", "quality": "음질"}
 

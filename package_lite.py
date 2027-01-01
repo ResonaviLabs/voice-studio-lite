@@ -4,14 +4,20 @@ import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from setup_audio import DLL_SHA256, LICENSE_SHA256
+
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.4.0-preview"
+VERSION = "0.5.0-preview"
 TOP = "VoiceStudio-Lite"
 SOURCE = """
 Voice Studio Lite.bat
 bootstrap.py
 adapters.py
 audio_io.py
+lite_audio.py
+setup_audio.py
+audio/resonavi_audio.dll
+audio/LICENSE
 lite_app.py
 lite_sdk.py
 lite_ui.py
@@ -110,8 +116,11 @@ def verify(out):
         assert not z.testzip()
         allowed = {TOP+"/"+p.relative_to(ROOT).as_posix(): sha
                    for p, sha in ((MODEL, SHA256), (F0_MODEL, F0_SHA256))}
+        allowed[TOP+"/audio/resonavi_audio.dll"] = DLL_SHA256
+        allowed[TOP+"/audio/LICENSE"] = LICENSE_SHA256
         for path, sha in allowed.items():
-            assert hashlib.sha256(z.read(path)).hexdigest() == sha
+            if hashlib.sha256(z.read(path)).hexdigest() != sha:
+                raise ValueError("Package file SHA-256 mismatch: " + path)
         for n in z.namelist():
             if n in allowed:
                 continue

@@ -1,6 +1,7 @@
-"""Independent shared 48 kHz streams. PortAudio callbacks never run inference."""
+"""Independent shared 48 kHz streams. No audio callback runs inference."""
 from contextlib import ExitStack
 from math import isfinite
+import os
 from threading import Event, Lock
 from time import perf_counter
 
@@ -61,13 +62,14 @@ class _Fifo:
     def __init__(self, capacity):
         self._data = np.empty(capacity, np.float32)
         self._head = self._size = self.before_push = 0
+        self.receipt = self.completed_100ns = 0
         self._lock = Lock()
 
     def available(self):
         with self._lock:
             return self._size
 
-    def push(self, x):
+    def push(self, x, *, receipt=0):
         """On overload retain the freshest audio and report discarded samples."""
         cap = self._data.size
         with self._lock:
@@ -82,6 +84,7 @@ class _Fifo:
             self._data[start:start + first] = x[:first]
             self._data[:x.size - first] = x[first:]
             self._size += x.size
+            self.receipt = receipt
             return excess
 
     def pull(self, dst, exact=False):
@@ -94,6 +97,10 @@ class _Fifo:
             dst[first:n] = self._data[:n - first]
             self._head = (self._head + n) % self._data.size
             self._size -= n
+            if self.receipt:
+                # The last packet can span blocks. Estimate the end of the
+                # block just read using the remaining samples under this lock.
+                self.completed_100ns = self.receipt - self._size * 10_000_000 // _RATE
             return n
 
 
@@ -182,6 +189,8 @@ class AudioLoop:
         self.monitor_underruns = 0
         self.monitor_error = ""
         self.block_samples = int(block_samples)
+        self.output_backend = self.output_reason = ""
+        self.output_stats = {}
         if self.block_samples < 2:
             raise ValueError("Invalid audio block length")
         self.process = process
@@ -201,13 +210,15 @@ class AudioLoop:
         if stop.is_set():
             return
         mic = _settings(sd, self.input_id, "input")
-        speakers = _settings(sd, self.output_id, "output")
         block = self.block_samples
         # Allow one waiting block, with room for host-sized packets even when
         # the model runs on 10 ms blocks. A stalled model cannot accumulate lag.
         capacity = block + max(block, 4 * 480)
         capture = _Fifo(capacity)
-        playback = _Playback(block, capacity)
+        self.output_backend = "legacy"
+        self.output_reason = ""
+        self.output_stats = {}
+        native = None
         monitor = None
         ready = Event()
         callback_error = None
@@ -223,8 +234,9 @@ class AudioLoop:
             nonlocal callback_error, last_input
             try:
                 last_input = perf_counter()
+                receipt = native.now() if native else 0
                 mono = data[:, 0] if data.shape[1] == 1 else data.mean(axis=1)
-                if capture.push(mono) or status.input_overflow:
+                if capture.push(mono, receipt=receipt) or status.input_overflow:
                     self.capture_drops += 1
             except Exception as exc:
                 callback_error = exc
@@ -263,11 +275,43 @@ class AudioLoop:
                         self.monitor_error = f"모니터 종료 오류 · {exc}"
                 monitor = None
 
+        def poll_output():
+            stats = native.poll()
+            self.underruns = stats.underruns
+            self.playback_drops = stats.drops
+            self.cushion_ms = stats.target_frames / 48
+            self.buffer_ms = stats.queued_frames / 48
+
+        def close_output():
+            try:
+                poll_output()
+                self.output_stats = native.snapshot()
+            finally:
+                native.close()
+
         # Register close before starting either stream, including partial
         # startup failures. Closing an active stream discards pending audio.
         with ExitStack() as stack:
-            output = sd.OutputStream(callback=play, **speakers)
-            stack.callback(output.close)
+            if os.environ.get("RESONAVI_LITE_OUTPUT", "").strip().lower() == "legacy":
+                self.output_reason = "사용자 선택"
+            else:
+                try:
+                    from lite_audio import ResonaviOutput
+                    native = ResonaviOutput.open(sd, self.output_id, block)
+                except RuntimeError as exc:
+                    self.output_reason = str(exc)
+                except (ImportError, OSError, AttributeError):
+                    self.output_reason = "Audio DLL 로드 실패"
+            if native:
+                stack.callback(close_output)
+                self.output_backend = "resonavi"
+                due = losses = 0
+                interval = block * 10_000_000 // _RATE
+            else:
+                speakers = _settings(sd, self.output_id, "output")
+                playback = _Playback(block, capacity)
+                output = sd.OutputStream(callback=play, **speakers)
+                stack.callback(output.close)
             source = sd.InputStream(callback=record, **mic)
             stack.callback(source.close)
             if self.monitor_id == self.output_id:
@@ -284,14 +328,17 @@ class AudioLoop:
                     self.monitor_error = f"모니터링 시작 실패 · {exc}"
                     close_monitor()
             last_input = last_output = perf_counter()
-            output.start()
+            if not native:
+                output.start()
             source.start()
             x = np.empty(block, np.float32)
             while not stop.is_set():
                 ready.clear()
                 if callback_error is not None:
                     raise RuntimeError(f"오디오 처리 오류 · {callback_error}") from callback_error
-                if not source.active or not output.active or perf_counter() - min(last_input, last_output) > 3:
+                now = perf_counter()
+                if (not source.active or now - last_input > 3 or
+                        (not native and (not output.active or now - last_output > 3))):
                     raise RuntimeError("오디오 장치가 응답하지 않습니다. 연결을 확인하세요.")
                 if monitor is not None:
                     try:
@@ -307,6 +354,16 @@ class AudioLoop:
                 # The stats read in process() describe the previously completed block.
                 self.last_idle_block = self.idle_block
                 self.idle_block = False
+                if native:
+                    # Keep the expected capture cadence across late packets.
+                    # Track independent input clock drift and restart after loss.
+                    receipt = capture.completed_100ns
+                    if not due or self.capture_drops != losses:
+                        due, losses = receipt, self.capture_drops
+                    else:
+                        due += interval
+                        due += (receipt - due) // 64
+                    started = native.now()
                 start = perf_counter()
                 y = np.asarray(self.process(x), dtype=np.float32)
                 self.process_ms = (perf_counter() - start) * 1000
@@ -318,10 +375,14 @@ class AudioLoop:
                     break
                 y = np.clip(y, -1., 1.)
                 self.peak = float(np.max(np.abs(y)))
-                if playback.feed(y, self.process_ms, self.idle_block):
-                    self.playback_drops += 1
-                self.buffer_ms = playback.fifo.before_push / 48
-                self.cushion_ms = playback.clock.target // 48
+                if native:
+                    poll_output()
+                    native.submit(y, min(due, started), started)
+                else:
+                    if playback.feed(y, self.process_ms, self.idle_block):
+                        self.playback_drops += 1
+                    self.buffer_ms = playback.fifo.before_push / 48
+                    self.cushion_ms = playback.clock.target // 48
                 if monitor is not None and not self.monitor_error:
                     try:
                         preview.feed(y, self.process_ms, self.idle_block)

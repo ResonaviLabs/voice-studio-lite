@@ -111,14 +111,12 @@ def run(request, stop, params, events):
             used += "  ·  디코더 실험"
         if chain.noise:
             used += f"  ·  잡음 제거 +{chain.delay_ms:.1f} ms"
-        events.put(("route", used))
         inputs, outputs = devices()
         if request["input"] not in inputs or request["output"] not in outputs:
             raise ValueError("장치 구성이 바뀌었어요. 앱을 다시 열고 장치를 선택해 주세요.")
         monitor = request.get("monitor")
         monitor_id = outputs.get(monitor)
-        if monitor and monitor_id is None:
-            events.put(("warning", "모니터 장치를 찾지 못해 기본 출력만 사용해요."))
+        announced = False
         last, warning = 0., ""
         capture_drops = 0
         selection = "original"
@@ -146,7 +144,14 @@ def run(request, stop, params, events):
                 content_state = state
 
         def convert(block):
-            nonlocal last, warning, capture_drops
+            nonlocal last, warning, capture_drops, announced
+            if not announced:
+                output = ("Resonavi Audio" if loop.output_backend == "resonavi"
+                          else f"기존 출력 ({loop.output_reason})")
+                events.put(("route", f"{output}  ·  {used}"))
+                if monitor and monitor_id is None:
+                    events.put(("warning", "모니터 장치를 찾지 못해 기본 출력만 사용해요."))
+                announced = True
             if route and loop.capture_drops != capture_drops:
                 capture_drops = loop.capture_drops
                 engine.reset()

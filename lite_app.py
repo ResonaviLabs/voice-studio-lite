@@ -13,14 +13,14 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from adapters import adapters
 from lite_library import ModelVolumes, list_model_paths, model_labels, valid_preset_name
 from lite_ui import P, theme
-from lite_sdk import sdk_variant, sdk_blocks
+from lite_sdk import SDK_VERSION, sdk_variant, sdk_blocks
 from lite_workspace import Workspace, OFF, ECO, VERSION, CONTENT_LABELS
 from live_controls import CONTENT_PROFILES, Controls
 from lite_worker import run, save_result
 
 BASE = Path(__file__).resolve().parent
 KINDS = ("rvc", "beatrice")
-SDK_DOWNLOAD = "https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.1"
+SDK_DOWNLOAD = f"https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v{SDK_VERSION}"
 
 
 def sdk_devices(variant, gpus):
@@ -342,7 +342,7 @@ class Studio(Workspace):
         dialog.resizable(False, False)
         dialog.configure(bg=P.bg)
         tk.Label(dialog, bg=P.bg, fg=P.text, justify="left", padx=20, pady=18,
-                 text="Resonavi Voice SDK 프리뷰 1의 압축을 풀고\nSHA256SUMS, bin 폴더가 있는 위치를 선택합니다.\n\nNative   ·   CPU와 DirectX 12\nFull        ·   CUDA, DirectML, ONNX CPU 추가\n\n모델은 RVC v2 F0의 32/48 kHz .pth를 지원합니다.").pack()
+                 text="Resonavi Voice SDK 프리뷰 1 또는 2의 압축을 풀고\nSHA256SUMS 파일과 bin 폴더가 있는 위치를 선택합니다.\n\nNative   ·   CPU와 DirectX 12\nFull        ·   CUDA, DirectML, ONNX CPU 추가\n\n모델은 RVC v2 F0의 32/48 kHz .pth를 지원합니다.").pack()
         buttons = tk.Frame(dialog, bg=P.bg)
         buttons.pack(fill="x", padx=18, pady=(0, 16))
 
@@ -352,7 +352,7 @@ class Studio(Workspace):
                 return
             variant = sdk_variant(self.base, sdk_root=path)
             if not variant:
-                messagebox.showerror("SDK 확인 실패", "공식 Windows x64 SDK 프리뷰 1 폴더를 선택하세요.", parent=dialog)
+                messagebox.showerror("SDK 확인 실패", "공식 Windows x64 SDK 프리뷰 1 또는 2 폴더를 선택하세요.", parent=dialog)
                 return
             dialog.destroy()
             self.sdk_root = path
