@@ -7,17 +7,37 @@ import threading
 import tkinter as tk
 import webbrowser
 from pathlib import Path
-from tkinter import ttk, filedialog, messagebox
+from tempfile import NamedTemporaryFile
+from tkinter import ttk, filedialog, messagebox, simpledialog
 
 from adapters import adapters
-from lite_library import list_model_paths, model_labels
+from lite_library import ModelVolumes, list_model_paths, model_labels, valid_preset_name
 from lite_ui import P, theme
+from lite_sdk import sdk_variant, sdk_blocks
 from lite_workspace import Workspace, OFF, ECO, VERSION, CONTENT_LABELS
 from live_controls import CONTENT_PROFILES, Controls
 from lite_worker import run, save_result
 
 BASE = Path(__file__).resolve().parent
 KINDS = ("rvc", "beatrice")
+SDK_DOWNLOAD = "https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.1"
+
+
+def sdk_devices(variant, gpus):
+    if not variant:
+        return {}
+    devices = {}
+    if variant == "full" and any("nvidia" in g.name.lower() for g in gpus):
+        devices["CUDA  ·  NVIDIA"] = "sdk:cuda"
+    devices["CPU  ·  Native"] = "sdk:cpu"
+    for g in gpus:
+        devices[f"DX12 {g.index}  ·  {g.name}"] = f"sdk:dx12:{g.index}"
+    if variant == "full":
+        devices["CPU  ·  ONNX Runtime"] = "sdk:ort"
+        for g in gpus:
+            devices[f"DirectML {g.index}  ·  {g.name}"] = f"sdk:dml:{g.index}"
+    return devices
+
 
 
 def _mapping(value):
@@ -36,6 +56,8 @@ class Studio(Workspace):
         except (OSError, ValueError):
             state = {}
         self.process = self.report = self.model = self.kind = self.installing = None
+        self.volumes = ModelVolumes(self.models, state)
+        self.volume_timer = None
         self.exiting = self.failed = self.checking = False
         preferred = state.get("content_profile")
         self.content_preference = preferred if preferred in CONTENT_PROFILES else "original"
@@ -43,7 +65,12 @@ class Studio(Workspace):
         self.content_state = self.content_pending = None
         self.locked = []
         self.options = {"자동  ·  단계별 비교": "auto", "CPU 전용": "cpu", ECO: "eco"}
-        for gpu in adapters():
+        self.gpus = list(adapters())
+        self.sdk_root = state.get("sdk_root") if isinstance(state.get("sdk_root"), str) else None
+        self.sdk_profile = _mapping(state.get("sdk_profile"))
+        self.sdk_options = sdk_devices(sdk_variant(self.base, sdk_root=self.sdk_root), self.gpus)
+        self.sdk_selected = state.get("sdk_selected") is True and bool(self.sdk_options)
+        for gpu in self.gpus:
             self.options[f"GPU {gpu.index}  ·  {gpu.name}"] = str(gpu.index)
         self.dark = state.get("dark") is True
         self.profiles = {k: _mapping(_mapping(state.get("profiles")).get(k)) for k in KINDS}
@@ -68,7 +95,7 @@ class Studio(Workspace):
         root.title(f"Voice Studio Lite   ·   {VERSION} Preview")
         theme(root, self.dark)
         self.draw(state)
-        self.switch(selected)
+        self.switch("sdk" if selected == "rvc" and self.sdk_selected else selected)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(90, self.tick)
 
@@ -119,7 +146,7 @@ class Studio(Workspace):
         self._refresh_devices(state)
         for key in KINDS:
             self.libraries[key] = list_model_paths(self.models, key, self.profiles[key].get("recent", []))
-        self.switch(self.kind, save=False)
+        self.switch("sdk" if self.sdk_selected else self.kind, save=False)
         self.status.configure(text="모델과 오디오 장치 목록을 새로 읽었어요.", fg=P.text)
 
     def live_values(self):
@@ -148,10 +175,11 @@ class Studio(Workspace):
         live = self.kind == "rvc" and self.process is not None and not self.checking
         idle = self.kind == "rvc" and self.process is None
         enabled = state.get("enabled_profiles", ()) if live and state.get("available") else ()
+        sdk_fixed = self.sdk_selected and self.current_mode() != "sdk:cuda"
         for name, btn in self.content_buttons.items():
-            selected = name == (self.content_preference if idle else active)
+            selected = name == ("original" if sdk_fixed else self.content_preference if idle else active)
             btn.configure(variant="active" if selected else "outline",
-                          state="normal" if idle or (name in enabled and not self.content_pending) else "disabled")
+                          state="normal" if (idle and not sdk_fixed) or (name in enabled and not self.content_pending) else "disabled")
         title = ("다음 변환   ·   " + CONTENT_LABELS[self.content_preference] if idle else
                  "현재 방식   ·   " + CONTENT_LABELS.get(active, "기존"))
         error = state.get("error")
@@ -170,12 +198,20 @@ class Studio(Workspace):
             note = "현재 문맥과 오디오 블록에 맞는 방식만 선택할 수 있어요."
         else:
             note = "아래 처리 시간과 출력 부족 횟수를 보며 소리를 비교해 보세요."
+        if sdk_fixed:
+            title, note = "기존 방식", "SDK 발음 추출 전환은 CUDA에서 지원합니다."
+        elif idle and self.sdk_selected:
+            note = "SDK CUDA는 별도의 GPU 실험 준비 없이 실시간 전환을 지원합니다."
         self.content_now.configure(text=title)
         self.content_note.configure(text=note, fg=P.red if error else P.muted)
 
     def live_change(self, key):
         if not hasattr(self, "monitor"):
             return
+        if key == "output_db" and self.volumes.change(self.values[key].get()):
+            if self.volume_timer is not None:
+                self.root.after_cancel(self.volume_timer)
+            self.volume_timer = self.root.after(450, self.remember)
         if key in ("low_hz", "high_hz") and self.values["low_hz"].get() > self.values["high_hz"].get():
             other = "high_hz" if key == "low_hz" else "low_hz"
             self.values[other].set(self.values[key].get())
@@ -193,13 +229,71 @@ class Studio(Workspace):
 
     def refresh_controls(self):
         checking = self.process is not None and self.checking
+        self.volume_actions()
+        self.content_gpu_button.configure(state="disabled" if self.sdk_selected or self.process else "normal")
         for key, widget in self.live_widgets.items():
-            inactive = (checking or (key == "strength" and not self.denoise.get())
+            inactive = (checking or (key == "formant" and self.sdk_selected and self.process is not None)
+                        or (key == "strength" and not self.denoise.get())
                         or (key == "monitor_db" and self.monitor.current() <= 0))
             widget.configure(state="disabled" if inactive else "normal")
         for btn in self.resets:
             btn.configure(state="disabled" if checking else "normal")
         self.update_summary()
+
+    def volume_actions(self):
+        enabled = bool(self.volumes.current) and not (self.process is not None and self.checking)
+        stored = enabled and bool(self.volumes.presets)
+        self.volume_name.configure(state="readonly" if stored else "disabled")
+        self.volume_save.configure(state="normal" if enabled else "disabled")
+        self.volume_load.configure(state="normal" if stored else "disabled")
+        self.volume_delete.configure(state="normal" if stored else "disabled")
+
+    def volume_choices(self, selected=None):
+        names = list(self.volumes.presets)
+        self.volume_name.configure(values=names)
+        empty = "마지막 값 자동 저장" if self.volumes.current else "모델 선택 필요"
+        self.volume_name.set(selected if selected in names else (names[0] if names else empty))
+        self.volume_actions()
+
+    def save_volume(self):
+        name = simpledialog.askstring("모델별 출력 음량", f"현재 출력 음량 {self.volumes.latest:+g} dB의 이름을 입력하세요.",
+                                      parent=self.root)
+        if name is None:
+            return
+        name = name.strip()
+        if not valid_preset_name(name):
+            messagebox.showerror("모델별 출력 음량", "이름은 1~40자로 입력하세요.", parent=self.root)
+            return
+        if name in self.volumes.presets and not messagebox.askyesno(
+                "모델별 출력 음량", f"‘{name}’에 현재 출력 음량을 덮어쓸까요?", parent=self.root):
+            return
+        self.edit_volume(name, self.volumes.latest)
+
+    def delete_volume(self):
+        name = self.volume_name.get()
+        if name in self.volumes.presets and messagebox.askyesno(
+                "모델별 출력 음량", f"‘{name}’을 삭제할까요? 현재 음량은 유지됩니다.", parent=self.root):
+            self.edit_volume(name, None)
+
+    def edit_volume(self, name, value):
+        presets = self.volumes.presets
+        before = presets.copy()
+        if value is None:
+            del presets[name]
+        else:
+            presets[name] = value
+        if self.remember():
+            self.volume_choices(name)
+        else:
+            presets.clear()
+            presets.update(before)
+            messagebox.showerror("모델별 출력 음량", "설정을 저장하지 못했습니다. 폴더 쓰기 권한을 확인하세요.",
+                                 parent=self.root)
+
+    def load_volume(self):
+        name = self.volume_name.get()
+        if name in self.volumes.presets:
+            self.values["output_db"].set(self.volumes.presets[name])
 
     def lock(self, busy):
         for widget in self.locked:
@@ -227,16 +321,60 @@ class Studio(Workspace):
         models = [p for p in self.libraries[self.kind] if p != self.model]
         if self.model:
             models.insert(0, self.model)
-        self.profiles[self.kind] = dict(block=int(self.block.get().split()[0]),
-                                        device=self.engine.get(), recent=[str(p) for p in models[:12]])
+        current = dict(block=int(self.block.get().split()[0]), device=self.engine.get())
+        if self.sdk_selected:
+            self.sdk_profile = current
+        else:
+            self.profiles[self.kind].update(current)
+        self.profiles[self.kind]["recent"] = [str(p) for p in models[:12]]
         if self.kind == "beatrice" and self.model:
             self.voices[str(self.model)] = self.engine.current()
+
+    def current_mode(self):
+        return (self.sdk_options if self.sdk_selected else self.options).get(self.engine.get(), "")
+
+    def connect_sdk(self):
+        if self.process or self.installing:
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Resonavi Voice SDK 연결")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        dialog.configure(bg=P.bg)
+        tk.Label(dialog, bg=P.bg, fg=P.text, justify="left", padx=20, pady=18,
+                 text="Resonavi Voice SDK 프리뷰 1의 압축을 풀고\nSHA256SUMS, bin 폴더가 있는 위치를 선택합니다.\n\nNative   ·   CPU와 DirectX 12\nFull        ·   CUDA, DirectML, ONNX CPU 추가\n\n모델은 RVC v2 F0의 32/48 kHz .pth를 지원합니다.").pack()
+        buttons = tk.Frame(dialog, bg=P.bg)
+        buttons.pack(fill="x", padx=18, pady=(0, 16))
+
+        def pick():
+            path = filedialog.askdirectory(parent=dialog, title="SDK 폴더 선택", mustexist=True)
+            if not path:
+                return
+            variant = sdk_variant(self.base, sdk_root=path)
+            if not variant:
+                messagebox.showerror("SDK 확인 실패", "공식 Windows x64 SDK 프리뷰 1 폴더를 선택하세요.", parent=dialog)
+                return
+            dialog.destroy()
+            self.sdk_root = path
+            self.sdk_options = sdk_devices(variant, self.gpus)
+            self.switch("sdk")
+            self.remember()
+
+        ttk.Button(buttons, text="릴리스 열기", command=lambda: webbrowser.open(SDK_DOWNLOAD)).pack(side="left")
+        ttk.Button(buttons, text="폴더 선택", command=pick).pack(side="right")
+        dialog.grab_set()
 
     def switch(self, kind, save=True):
         if self.process or self.installing:
             return
+        if kind == "sdk" and not self.sdk_options:
+            self.connect_sdk()
+            return
         if save:
             self.save_profile()
+        self.sdk_selected = kind == "sdk"
+        if self.sdk_selected:
+            kind = "rvc"
         self.kind = kind
         paths = self.libraries[kind]
         profile = self.profiles[kind]
@@ -244,6 +382,8 @@ class Studio(Workspace):
         chosen = paths[0] if paths else None
         if isinstance(previous, list) and previous:
             chosen = next((p for p in paths if str(p) == previous[0]), chosen)
+        if self.sdk_selected and chosen and chosen.suffix.lower() != ".pth":
+            chosen = next((p for p in paths if p.suffix.lower() == ".pth"), None)
         self.activate(chosen)
 
     def choose(self, _):
@@ -277,15 +417,22 @@ class Studio(Workspace):
 
     def activate(self, path):
         bea = self.kind == "beatrice"
-        profile = self.profiles[self.kind]
+        split = bool(self.sdk_selected and not bea and path and path.suffix.lower() != ".pth")
+        if bea or split:
+            self.sdk_selected = False
+        profile = self.sdk_profile if self.sdk_selected else self.profiles[self.kind]
+        self.sdk_link.pack_forget()
+        self.pitch_link.pack_forget()
+        if self.sdk_selected:
+            self.sdk_link.pack(side="right")
         for kind, btn in self.kinds.items():
-            btn.configure(variant="selected" if kind == self.kind else "plain")
+            btn.configure(variant="selected" if kind == ("sdk" if self.sdk_selected else self.kind) else "plain")
         paths = self.libraries[self.kind]
         self.model_name.configure(values=model_labels(paths))
         if path:
             self.model_name.current(paths.index(path))
         else:
-            self.model_name.set("Beatrice 2를 설치하세요" if bea else "RVC 모델을 열어 주세요")
+            self.model_name.set("Beatrice 2를 설치하세요" if bea else "RVC .pth 파일을 선택하세요" if self.sdk_selected else "RVC 모델을 열어 주세요")
         self.model = path
         self.hide_setup()
         self.tabs.pages[2].place_forget()
@@ -318,21 +465,29 @@ class Studio(Workspace):
         else:
             self.setup_link.pack_forget()
             self.pitch_link.pack(side="right")
-            self.engine_title.configure(text="연산 장치")
-            self.engine.configure(values=list(self.options))
+            options = self.sdk_options if self.sdk_selected else self.options
+            self.engine_title.configure(text="SDK 연산 장치" if self.sdk_selected else "연산 장치")
+            self.engine.configure(values=list(options))
             device = profile.get("device")
-            self.engine.set(device if isinstance(device, str) and device in self.options else next(iter(self.options)))
-            blocks, default = [60, 80, 100, 120, 160, 200, 240, 300, 360, 400], 240
+            self.engine.set(device if isinstance(device, str) and device in options else next(iter(options)))
+            blocks, default = [40, 50, 60, 80, 100, 120, 160, 200, 240, 300, 360, 400], 240
+            if self.sdk_selected:
+                blocks = sdk_blocks(self.current_mode())
+                default = 40 if self.current_mode() == "sdk:cuda" else 240
         self.block.configure(values=[f"{n} ms" for n in blocks])
         block = profile.get("block")
         self.block.set(f"{block if type(block) is int and block in blocks else default} ms")
         self.show_mode()
+        self.refresh_controls()
         self.ready_actions()
         if path:
             ready = self.out.current() >= 0 and self.mic.current() >= 0
             self.status.configure(text="●  변환 준비 완료" if ready else "모델을 불러왔어요. 오디오 장치를 선택하세요.",
                                   fg=P.green if ready else P.text)
-            self.detail.configure(text="성능 검사로 현재 설정에서 처리 속도를 확인할 수 있어요.", fg=P.muted)
+            msg = ("분할 ONNX 모델은 기존 ONNX 엔진으로 실행합니다." if split else
+                   "SDK에서 .pth를 직접 읽습니다. 포먼트 변경은 변환을 중지한 뒤 적용합니다." if self.sdk_selected else
+                   "성능 검사로 현재 설정에서 처리 속도를 확인할 수 있어요.")
+            self.detail.configure(text=msg, fg=P.muted)
         elif bea:
             self.show_setup()
         else:
@@ -340,15 +495,28 @@ class Studio(Workspace):
             self.detail.configure(text="RVC 파일이 없다면 Beatrice 2에서 기본 모델을 설치할 수 있어요.", fg=P.muted)
 
     def show_mode(self, event=None):
+        if self.volumes.select(self.kind, self.model, self.engine.current()):
+            self.values["output_db"].set(self.volumes.latest)
+            self.volume_choices()
         if self.kind == "beatrice":
             self.list_speakers()
             n = len(self.engine["values"])
             hint = f"화자 {n}명   ·   AVX2" if n else "공식 ZIP 또는 .toml 지원"
         else:
             hint = "CPU 절약  ·  음색 변화 가능" if self.engine.get() == ECO else ".pth 또는 분할 ONNX 지원"
+            if self.sdk_selected:
+                mode = self.current_mode()
+                blocks = sdk_blocks(mode)
+                self.block.configure(values=[f"{n} ms" for n in blocks])
+                cpu_selected = (getattr(event, "widget", None) is self.engine
+                                and mode in ("sdk:cpu", "sdk:ort"))
+                if cpu_selected or int(self.block.get().split()[0]) not in blocks:
+                    self.block.set("40 ms" if mode == "sdk:cuda" else "240 ms")
+                hint = ".pth 직접 사용"
+            self.render_content()
             self.pitch_link.configure(text=f"피치  {self.pitch_method.get()}  ›")
         self.hint.configure(text=hint)
-        engine = "Beatrice 2" if self.kind == "beatrice" else "RVC v2"
+        engine = "Beatrice 2" if self.kind == "beatrice" else "RVC SDK" if self.sdk_selected else "RVC v2"
         self.device_tag.configure(text=f"{engine}    /    48 kHz    /    {self.block.get()}")
         if event and self.model:
             self.status.configure(text="설정을 변경했어요.", fg=P.text)
@@ -442,7 +610,7 @@ class Studio(Workspace):
         if self.kind == "beatrice" and not self.model:
             self.switch("rvc")
         else:
-            self.switch(self.kind)
+            self.switch("sdk" if self.sdk_selected else self.kind)
 
     def begin_install(self, archive=None):
         from beatrice_setup import default_model, install
@@ -508,11 +676,28 @@ class Studio(Workspace):
                     denoise=self.denoise.get(), live={k: v.get() for k, v in self.values.items()})
 
     def remember(self):
+        if self.volume_timer is not None:
+            self.root.after_cancel(self.volume_timer)
+            self.volume_timer = None
+        temp = None
         try:
             self.cache.mkdir(parents=True, exist_ok=True)
-            self.settings.write_text(json.dumps(self.settings_now(), ensure_ascii=False), encoding="utf-8")
+            # Named presets stay local to the UI, outside the worker request.
+            state = dict(self.settings_now(), model_volumes=self.volumes.export(),
+                         sdk_selected=self.sdk_selected, sdk_root=self.sdk_root, sdk_profile=self.sdk_profile)
+            with NamedTemporaryFile("w", dir=self.cache, encoding="utf-8", delete=False) as fp:
+                temp = Path(fp.name)
+                json.dump(state, fp, ensure_ascii=False)
+            temp.replace(self.settings)
+            return True
         except OSError:
-            pass
+            if temp:
+                try:
+                    temp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            self.detail.configure(text="설정을 저장하지 못했습니다.", fg=P.red)
+            return False
 
     def toggle(self):
         if self.installing:
@@ -543,20 +728,29 @@ class Studio(Workspace):
             self.status.configure(text="모니터링에는 변환 출력과 다른 장치를 선택해 주세요.", fg=P.red)
             self.tabs.select(3)
             return
+        if self.sdk_selected and (not self.current_mode() or self.model.suffix.lower() != ".pth"):
+            self.status.configure(text="SDK용 .pth 파일과 연산 장치를 확인하세요.", fg=P.red)
+            return
         self.hide_setup()
         self.remember()
         self.stop, self.events = mp.Event(), mp.Queue()
         self.content_choice = self.content_preference if self.kind == "rvc" and not check else "original"
         self.params = mp.Array("d", self.live_values())
         self.failed, self.checking, self.report = False, check, None
-        req = dict(self.settings_now(), cache=str(self.cache), mode=self.options.get(self.engine.get(), "cpu"), check=check)
-        req["content_gpu"] = self.kind == "rvc" and not check and self.content_gpu.get()
+        req = dict(self.settings_now(), cache=str(self.cache), mode=self.current_mode() or "cpu", check=check)
+        if self.sdk_selected:
+            req.update(sdk_root=self.sdk_root, formant=self.values["formant"].get())
+            if req["mode"] != "sdk:cuda":
+                self.content_choice = "original"
+                self.params[:] = self.live_values()
+        req["content_gpu"] = self.kind == "rvc" and not self.sdk_selected and not check and self.content_gpu.get()
         self.process = mp.Process(target=run, args=(req, self.stop, self.params, self.events))
         self.process.start()
         self.lock(True)
         self.go.configure(text="검사 중단" if check else "변환 정지", variant="stop")
         self.status.configure(text="모델을 준비하고 있어요…", fg=P.text)
         self.detail.configure(text="Beatrice 2 플러그인과 선택한 화자를 준비하고 있어요." if self.kind == "beatrice"
+                              else "Resonavi Voice SDK로 .pth를 직접 엽니다." if self.sdk_selected
                               else "첫 준비는 다운로드와 장치 검사로 몇 분 걸릴 수 있어요.", fg=P.muted)
 
     def handle(self, event, data):
@@ -605,6 +799,8 @@ class Studio(Workspace):
                         suffix = "AI 잡음 제거를 끄고 다시 검사하세요."
                     else:
                         suffix = "다른 장치나 Beatrice 2를 시험해 보세요."
+                elif data.get("profile") == "resonavi-voice":
+                    suffix = "더 긴 블록이나 다른 연산 장치를 선택하세요."
                 elif data.get("engine") == "RVC":
                     suffix = "CPU 절약 모드를 시험해 보세요."
                 else:

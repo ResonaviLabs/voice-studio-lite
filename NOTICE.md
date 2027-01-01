@@ -7,3 +7,7 @@
 - 피치 추출용 [AstraF0 0.1.0](https://github.com/KdaiP/AstraF0/tree/f1b4d62dc9e71cae825133b83aad1dfa58d81478)은 공식 체크포인트를 ONNX로 변환한 모델입니다. Copyright (c) 2026 AstraF0 contributors. [MIT 라이선스와 고지](assets/pitch/astraf0/LICENSE) 및 [원본과 변환 파일 정보](assets/pitch/astraf0/manifest.json)를 함께 제공합니다. 재배포 시 이 고지를 유지해야 합니다.
 - 입력 잡음 제거에는 [FastEnhancer Tiny 48 kHz](https://github.com/aask1357/fastenhancer/releases/tag/onnx-48khz-v1)를 사용합니다. Copyright (c) 2025 AHN Sung Hwan. 공식 저장소의 [MIT 라이선스와 저작권 고지](assets/denoise/fastenhancer/LICENSE), [모델 출처 및 검증 정보](assets/denoise/fastenhancer/manifest.json)를 함께 제공합니다. 재배포할 때에도 이 고지를 유지해야 합니다.
 - 배포 ZIP에는 사용자 설정, 목소리 변환용 모델, 변환 캐시, 녹음이나 가상 오디오 드라이버가 들어 있지 않습니다. 사용 권한이 있는 모델과 음성만 사용해야 합니다.
+
+## Optional Resonavi Voice SDK
+
+Lite can load the separately supplied [Resonavi Voice SDK Preview 1](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.1). Its DLL, plugins and common models are distributed in the SDK packages. Retain the SDK's LICENSE, NOTICE.md and third-party notices with those files. The Lite releases do not bundle the SDK, speaker checkpoints, personal settings or recordings.

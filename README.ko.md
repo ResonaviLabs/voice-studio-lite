@@ -1,10 +1,12 @@
-# Voice Studio Lite 0.3.3 Preview
+# Voice Studio Lite 0.4.0 Preview
 
 [English](README.md) · **한국어**
 
-Voice Studio Lite는 **Windows 10/11 x64**에서 마이크 음성을 실시간으로 변환합니다. RVC v2 모델은 ONNX Runtime을 통해 CPU 또는 DirectML 지원 GPU에서 실행합니다. Beatrice 2는 앱에서 설치할 수 있습니다. Lite는 [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community/blob/main/README.ko.md)와 독립적으로 실행되며 설정을 별도로 관리합니다.
+Voice Studio Lite는 **Windows 10/11 x64**에서 마이크 음성을 실시간으로 변환합니다. RVC v2는 기본 ONNX 방식과 선택 사항인 Resonavi Voice SDK를 지원합니다. Beatrice 2는 앱에서 설치할 수 있습니다. Lite는 [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community/blob/main/README.ko.md)와 독립적으로 실행되며 설정을 별도로 관리합니다.
 
-**[Windows x64 전체판 다운로드](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.3.3-preview/VoiceStudio-Lite-v0.3.3-preview.zip)** · [업데이트 ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.3.3-preview/VoiceStudio-Lite-v0.3.3-preview-update.zip) · [릴리스 안내 및 SHA-256 검증값](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.3.3-preview)
+**[Windows x64 전체판 다운로드](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.4.0-preview/VoiceStudio-Lite-v0.4.0-preview.zip)** · [업데이트 ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.4.0-preview/VoiceStudio-Lite-v0.4.0-preview-update.zip) · [릴리스 안내 및 SHA-256 검증값](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.4.0-preview)
+
+**이번 버전**에서 ONNX와 SDK를 선택할 수 있고, 모델별 출력 음량과 이름을 붙인 프리셋을 저장합니다. [처리 속도, 메모리, 가상 케이블 지연과 음질 비교](docs/SDK_COMPARISON.ko.md)를 확인할 수 있습니다.
 
 ## 처음 실행하기
 
@@ -14,11 +16,27 @@ Voice Studio Lite는 **Windows 10/11 x64**에서 마이크 음성을 실시간�
 4. **마이크 입력**과 **변환 출력**을 확인합니다. 먼저 48 kHz WASAPI 공유 모드를 사용합니다. 장치가 열리지 않으면 MME를 시도합니다. 설정을 마친 뒤 **변환 시작**을 누릅니다.
 5. 디스코드에서 사용하려면 설치된 가상 케이블의 재생 장치를 Lite 출력으로, 대응하는 녹음 장치를 디스코드 입력으로 지정합니다. 예를 들어 Lite에서는 **CABLE Input**, 디스코드에서는 **CABLE Output**을 선택합니다. 가상 케이블 드라이버는 별도로 설치해야 합니다. 모니터링에는 이어폰이나 헤드폰을 권장합니다.
 
-**Lite 0.1.0~0.3.2에서 업데이트하기**
+**Lite 0.1.0~0.3.3에서 업데이트하기**
 
 앱을 닫고 기존 설치 폴더를 백업합니다. 업데이트 ZIP의 `VoiceStudio-Lite` 폴더 안에 있는 파일과 폴더를 기존 `Voice Studio Lite.bat`이 있는 위치에 덮어씁니다. `.cache`, `.venv`, `models`는 그대로 둡니다. 이 패치는 Lite 전용입니다.
 
 ## RVC v2
+
+### RVC · SDK 선택하기
+
+1. [Resonavi Voice 프리뷰 1](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.1)의 Windows x64 ZIP을 별도로 받아 새 폴더에 풉니다. **Native**는 네이티브 CPU와 DirectX 12용입니다. **Full**에는 CUDA, DirectML과 ONNX CPU도 있습니다. 두 패키지 모두 x86-64-v3 CPU가 필요합니다. CUDA는 CUDA 12.8 호환 NVIDIA 드라이버가 필요합니다.
+2. 왼쪽에서 **RVC · SDK → 폴더 선택**을 누릅니다. `SHA256SUMS`와 `bin`이 보이는 SDK 루트를 지정합니다. 기존 SDK를 공유하거나 Lite 폴더의 `sdk/`에 풀어도 됩니다. Lite는 연결한 경로를 로컬에 저장합니다. 폴더를 바꾸려면 **SDK 연결**을 사용합니다.
+3. 호환되는 음성 모델을 열고 **SDK 연산 장치**와 **오디오 블록**을 선택한 뒤 **성능 검사**를 실행합니다. 같은 모델의 ONNX 결과와 비교할 때는 두 방식 모두 같은 블록 길이를 선택합니다.
+
+SDK는 32 또는 48 kHz RVC v2 F0의 화자 0을 직접 읽습니다. 지원하는 `.pth` 형식은 압축하지 않은 `torch.save` ZIP, 프로토콜 2의 일부 텐서, 최대 256 MiB로 제한됩니다. SDK에서는 최초 ONNX 변환을 건너뜁니다. 분할 ONNX 파일을 열면 **RVC · ONNX**로 전환합니다. SDK가 파일이나 장치를 지원하지 않으면 **RVC · ONNX**로 돌아가 기존 방식을 사용합니다. SDK 연결과 연산 장치 설정은 모델 파일에 기록하지 않습니다.
+
+- CUDA 블록은 20, 40, 50 ms입니다. 다른 SDK 장치는 60, 120, 160, 240 ms도 지원합니다. SDK의 미래 문맥은 50 ms 블록에서 120 ms, 다른 블록에서 40 ms입니다. 지연을 비교할 때 이 차이를 고려합니다.
+- SDK에서는 포먼트를 바꾸기 전에 변환을 정지합니다. 음높이, 음량과 게이트는 실시간으로 조절할 수 있습니다. 발음 추출 방식 전환은 SDK CUDA에서 지원하며 **GPU 실험 준비**가 필요하지 않습니다.
+- Lite의 입력 음량, FastEnhancer Tiny, 게이트와 출력 음량은 한 번씩 적용합니다. 잡음 제거를 켜면 Python ONNX Runtime이 필요합니다. Lite의 UI와 오디오 처리는 계속 Python을 사용합니다.
+
+### RVC · ONNX 사용하기
+
+기본 설정입니다. 아래의 자동 장치 비교와 CPU 절약 모드는 이 방식에서 지원합니다.
 
 | 모델 형식 | 여는 방법 |
 | --- | --- |
@@ -58,9 +76,15 @@ AI 잡음 제거는 기본적으로 꺼져 있으며 이때는 모델을 불러�
 
 화면 하단의 상태 표시를 누르면 해당 설정으로 이동합니다. 변환 중에도 **다크 모드**를 전환할 수 있습니다. 화면 상단의 ms 표시는 선택한 오디오 블록 길이입니다.
 
+### 모델별 출력 음량
+
+**목소리** 탭에서 출력 음량을 조절하면 RVC는 모델 파일별로, Beatrice 2는 팩과 화자별로 마지막 값을 자동 저장합니다. 처음 선택한 모델은 이 기능을 사용하기 전의 공통 출력 음량으로 시작합니다. 새로 설치한 경우 기본값은 0 dB입니다.
+
+**저장**을 눌러 현재 음량에 이름을 붙입니다. 목록에서 이름을 선택하고 **불러오기**를 누르면 변환 중에도 음량을 바꿀 수 있습니다. **삭제**는 선택한 이름만 지우며 현재 음량은 유지합니다. 음높이, 입력 음량, 잡음 제거, 게이트, 모니터링 및 오디오 장치는 프리셋에 포함되지 않습니다.
+
 ## 성능 검사와 지연
 
-RVC는 **240 ms**에서 시작합니다. 기한 초과가 없고 처리 시간에 여유가 있으면 **160 → 120 → 80 ms** 순서로 줄여 봅니다. 문맥 길이와 블록 연결 방식에 따라 발음과 음색이 달라질 수 있습니다.
+RVC · ONNX는 **240 ms**에서 시작합니다. 기한 초과가 없고 처리 시간에 여유가 있으면 **160 → 120 → 80 ms** 순서로 줄여 봅니다. 문맥 길이와 블록 연결 방식에 따라 발음과 음색이 달라질 수 있습니다.
 
 | 표시 | 의미 |
 | --- | --- |
@@ -73,7 +97,7 @@ RVC는 **240 ms**에서 시작합니다. 기한 초과가 없고 처리 시간�
 
 마이크에서 귀까지 걸리는 시간에는 한 블록을 모으는 시간, RVC 파형 정렬 시간(약 30~40 ms, CPU 절약 모드에서는 약 20~30 ms), 첫 블록의 처리 시간에 따라 정해지는 재생 여유(10~60 ms), 오디오 장치와 케이블 지연도 포함됩니다. 발열이나 게임 부하에 따라 결과가 달라질 수 있습니다.
 
-### CPU와 GPU 선택
+### ONNX의 CPU와 GPU 선택
 
 - **자동**은 CPU와 Windows에서 [DirectML](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html)로 인식하는 GPU를 비교합니다. Intel Iris Xe·UHD, AMD Radeon, NVIDIA 등의 실제 지원 여부는 DirectX 12, 드라이버, 모델 연산에 따라 달라집니다. 일부 연산은 CPU에서 실행될 수 있습니다.
 - 발음 추출, 피치 추출, 인코딩, 합성 단계를 각각 한 번 예열한 뒤 네 번 측정한 중앙값을 사용합니다. 출력 형태와 값이 유효하고 CPU 기준 상대 RMS 오차가 3% 이내인지 확인합니다. 자동 모드는 현재 선택보다 처리 시간이 5% 넘게 줄어들 때만 장치를 변경합니다. 실제 소리도 함께 비교하는 것이 좋습니다.
@@ -116,7 +140,7 @@ AstraF0는 동봉된 ONNX 모델을 CPU 스레드 하나에서 실행합니다. 
 | 말끝 자연화 | 소리가 약해질 때 빈 구간에 음을 덜 채우고 저음 보호로 높아진 음을 최대 0.6반음까지 되돌립니다. |
 | 미세 억양 보존 | 음높이가 안정적인 구간에서 작은 변화를 최대 0.12반음까지 강조합니다. 떨림이 두드러지면 강도를 낮춥니다. |
 
-### 스트리밍 발음 추출
+### ONNX 스트리밍 발음 추출
 
 변환 전이나 변환 중에 **발음 추출** 탭에서 방식을 선택합니다. 피치 추출기는 그대로 유지합니다. Lite는 ONNX 모델이 출력하는 20 ms 단위의 발음 특징을 재사용할 수 있습니다.
 

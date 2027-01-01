@@ -8,7 +8,7 @@ from live_controls import CONTENT_PROFILES, Controls
 
 OFF = "사용 안 함"
 ECO = "CPU 절약  ·  구형 PC"
-VERSION = "0.3.3"
+VERSION = "0.4.0"
 PITCH_METHODS = ("RMVPE", "AstraF0")
 CONTENT_LABELS = {"original": "기존", "balanced": "균형", "fast": "속도", "quality": "음질"}
 
@@ -59,7 +59,7 @@ class Workspace:
         bar.configure(height=39)
         bar.pack(fill="x", pady=(6, 10))
         self.kinds = {}
-        for n, (kind, title) in enumerate((("rvc", "RVC  v2"), ("beatrice", "Beatrice  2"))):
+        for n, (kind, title) in enumerate((("rvc", "RVC · ONNX"), ("sdk", "RVC · SDK"), ("beatrice", "Beatrice 2"))):
             btn = Action(bar.inner, title, lambda k=kind: self.switch(k), "plain", width=1, size=13)
             btn.grid(row=0, column=n, sticky="nsew")
             bar.inner.columnconfigure(n, weight=1, uniform="same")
@@ -81,6 +81,8 @@ class Workspace:
         tools = row(card, pady=(6,0))
         self.setup_link = Action(tools, "설치 관리", self.show_setup, "text", 68, 26, 12)
         self.locked.append(self.setup_link)
+        self.sdk_link = Action(tools, "SDK 연결", self.connect_sdk, "text", 70, 26, 12)
+        self.locked.append(self.sdk_link)
         self.pitch_link = Action(tools, "", lambda: self.tabs.select(2), "text", 108, 26, 12)
         self.hint = label(tools, "", 12, anchor="w", width=1)
         self.hint.pack(side="left", fill="x", expand=True)
@@ -130,7 +132,7 @@ class Workspace:
         self._refresh_devices(state)
         self.refresh_controls()
 
-    def combo(self, parent):
+    def combo(self, parent, *, lock=True):
         field = Box(parent, "field", 9, "border", (6, 3))
         field.configure(height=35)
         field.pack(fill="x")
@@ -140,7 +142,8 @@ class Workspace:
         box.bind("<MouseWheel>", lambda _: "break")
         box.bind("<FocusIn>", lambda _: self.field_focus(field, True))
         box.bind("<FocusOut>", lambda _: self.field_focus(field, False))
-        self.locked.append(box)
+        if lock:
+            self.locked.append(box)
         return box
 
     @staticmethod
@@ -167,6 +170,8 @@ class Workspace:
 
     def reset(self, keys):
         for key in keys:
+            if key == "formant" and self.sdk_selected and self.process is not None:
+                continue
             self.values[key].set(getattr(Controls(), key))
 
     def setup_content(self):
@@ -247,13 +252,24 @@ class Workspace:
 
         self.heading(main, "목소리 조절", "슬라이더를 두 번 클릭하면 해당 값만 기본으로 돌아가요.",
                      ("pitch", "formant", "input_db", "output_db"))
-        top = columns(main, gap=32, pady=(24, 0))
+        top = columns(main, gap=32, pady=(16, 0))
         slider(top[0], "pitch", "음높이", -24, 24, 1, "st", ("낮게", "높게"))
         slider(top[1], "formant", "포먼트", -2, 2, .5, "st", ("묵직하게", "가볍게"))
-        line(main, (20, 18))
+        line(main, (14, 12))
         vol = columns(main, gap=32)
         slider(vol[0], "input_db", "입력 음량", -30, 18, 1, "dB", ("−30 dB", "+18 dB"), True)
         slider(vol[1], "output_db", "출력 음량", -30, 12, 1, "dB", ("−30 dB", "+12 dB"), True)
+        presets = row(main, (7, 4))
+        label(presets, "모델별 출력 음량", 12, "text", True).pack(side="left", padx=(0, 10))
+        self.volume_delete = Action(presets, "삭제", self.delete_volume, "plain", 48, 32, 12)
+        self.volume_save = Action(presets, "저장", self.save_volume, "soft", 56, 32, 12)
+        self.volume_load = Action(presets, "불러오기", self.load_volume, "outline", 72, 32, 12)
+        for button in (self.volume_delete, self.volume_save, self.volume_load):
+            button.pack(side="right", padx=(6, 0))
+        names = frame(presets)
+        names.pack(side="left", fill="x", expand=True)
+        self.volume_name = self.combo(names, lock=False)
+        self.volume_name.set("모델 선택 필요")
         strip = Box(main, "field", 12, "", (10,7))
         strip.configure(height=61)
         strip.pack(side="bottom", fill="x", pady=(6, 0))

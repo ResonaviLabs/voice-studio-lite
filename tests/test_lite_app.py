@@ -101,6 +101,119 @@ class StudioTests(unittest.TestCase):
             app.help()
             open_file.assert_called_once_with(["notepad.exe", str(korean)])
 
+    def test_output_volume_by_model_migrates_once_and_autosaves(self):
+        first = self.checkpoint("demo.pth")
+        (self.models / "other").mkdir()
+        second = self.checkpoint("other/demo.pth")
+        third = self.checkpoint("third.pth")
+        app = self.launch(dict(model=str(first), live={"output_db": -4, "gate_db": -55, "pitch": 3}))
+        self.assertEqual(app.live_values().output_db, -4)
+        app.values["output_db"].set(-8)
+        app.model_name.current(app.libraries["rvc"].index(second))
+        app.choose(None)
+        self.assertEqual(app.live_values().output_db, -4)
+        app.values["output_db"].set(6)
+        app.values["pitch"].set(7)
+        app.configure_model(first)
+        self.assertEqual((app.live_values().output_db, app.live_values().pitch, app.live_values().gate_db),
+                         (-8, 7, -55))
+        # Allow the debounce to flush without starting or closing the worker.
+        done = tk.BooleanVar(master=self.root)
+        self.root.after(550, done.set, True)
+        self.root.wait_variable(done)
+        self.assertIsNone(app.volume_timer)
+        app = self.launch()
+        self.assertEqual((app.model, app.live_values().output_db), (first, -8))
+        app.configure_model(second)
+        self.assertEqual(app.live_values().output_db, 6)
+        app.configure_model(third)
+        self.assertEqual(app.live_values().output_db, -4)
+
+    def test_output_volume_by_beatrice_pack_and_speaker(self):
+        from shutil import copytree
+        first = self.pack()
+        second = copytree(first.parent, self.models / "second") / first.name
+        app = self.launch(dict(model=str(first), voice=0, **{"출력 음량": -2}))
+        app.values["output_db"].set(-6)
+        with patch("lite_app.simpledialog.askstring", return_value="발표"):
+            app.volume_save.invoke()
+        app.engine.current(1)
+        app.engine.event_generate("<<ComboboxSelected>>")
+        self.assertEqual((app.live_values().output_db, app.volumes.presets), (-2, {}))
+        app.values["output_db"].set(4)
+        app.configure_model(second)
+        self.assertEqual((app.live_values().output_db, app.volumes.presets), (-2, {}))
+        app.values["output_db"].set(2)
+        app.configure_model(first)
+        self.assertEqual((app.engine.current(), app.live_values().output_db), (1, 4))
+        app.speakers.selection_clear(0, "end")
+        app.speakers.selection_set(0)
+        app.choose_speaker(None)
+        self.assertEqual((app.live_values().output_db, app.volume_name.get()), (-6, "발표"))
+        app.remember()
+        app = self.launch()
+        self.assertEqual((app.live_values().output_db, app.volume_name.get()), (-6, "발표"))
+        app.configure_model(second)
+        self.assertEqual(app.live_values().output_db, 2)
+
+    def test_volume_presets_live_recall_delete_and_validation(self):
+        from live_controls import Controls
+        self.assertEqual(self.launch().volume_save["state"], "disabled")
+        self.checkpoint()
+        app = self.launch()
+        page = app.tabs.pages[0]
+        self.assertLessEqual(page.winfo_reqwidth(), 476)
+        self.assertLessEqual(page.winfo_reqheight(), 383)
+        with patch("lite_app.simpledialog.askstring", return_value="  "):
+            app.volume_save.invoke()
+        self.dialog.assert_called_once()
+        self.assertEqual(app.volumes.presets, {})
+        with patch("lite_app.simpledialog.askstring", return_value=" 회의 "):
+            app.values["output_db"].set(-10)
+            app.volume_save.invoke()
+            app.values["output_db"].set(3)
+            with patch("lite_app.messagebox.askyesno", return_value=False):
+                app.volume_save.invoke()
+        self.assertEqual(app.volumes.presets, {"회의": -10})
+        app.values["pitch"].set(5)
+        app.values["monitor_db"].set(-25)
+        app.values["input_db"].set(2)
+        before = app.live_values()
+        with patch("lite_app.mp.Process") as worker:
+            app.start(False)
+            self.assertNotIn("model_volumes", worker.call_args.kwargs["args"][0])
+            app.volume_load.invoke()
+            self.assertEqual(Controls(*app.params[:]), before._replace(output_db=-10))
+            worker.assert_called_once()
+            app.process = None
+            app.lock(False)
+            app.start(True)
+            self.assertTrue(all(x["state"] == "disabled" for x in
+                                (app.volume_load, app.volume_save, app.volume_delete)))
+            app.process = None
+            app.lock(False)
+        with patch("lite_app.messagebox.askyesno", return_value=False):
+            app.volume_delete.invoke()
+        self.assertIn("회의", app.volumes.presets)
+        with patch("lite_app.messagebox.askyesno", return_value=True):
+            app.volume_delete.invoke()
+        app = self.launch()
+        self.assertEqual((app.live_values().output_db, app.volumes.presets), (-10, {}))
+
+    def test_corrupt_volume_presets_and_failed_save(self):
+        self.checkpoint()
+        app = self.launch()
+        key = app.volumes.current
+        entry = dict(latest=99, presets={"valid": -1, "invalid": 27, "bad": True, "": 2})
+        app = self.launch(dict(live={"output_db": 6}, model_volumes={"baseline": -2, "items": {key: entry}}))
+        self.assertEqual((app.live_values().output_db, app.volumes.presets), (-2, {"valid": -1}))
+        previous = self.settings.read_bytes()
+        with patch("lite_app.simpledialog.askstring", return_value="new"), patch.object(Path, "replace", side_effect=OSError):
+            app.volume_save.invoke()
+        self.assertEqual(self.settings.read_bytes(), previous)
+        self.assertEqual(app.volumes.presets, {"valid": -1})
+        self.dialog.assert_called_once()
+
     def test_uninstalled_beatrice_opens_setup_without_starting_download(self):
         app = self.launch()
         app.kinds["beatrice"].invoke()
@@ -113,6 +226,78 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(app.kind, "rvc")
         self.assertFalse(app.install_page.winfo_manager())
         self.assertTrue(app.tabs.winfo_manager())
+
+    def test_sdk_profile_and_formant_lock(self):
+        from adapters import Adapter
+        self.checkpoint()
+        self.enterContext(patch("lite_app.sdk_variant", return_value="full"))
+        self.enterContext(patch("lite_app.adapters", return_value=[Adapter(0, "NVIDIA GPU", 0)]))
+        app = self.launch()
+        self.assertFalse(app.sdk_selected)
+        app.block.set("160 ms")
+        app.kinds["sdk"].invoke()
+        self.assertTrue(app.sdk_selected)
+        self.assertEqual(app.current_mode(), "sdk:cuda")
+        self.assertEqual(app.block.get(), "40 ms")
+        self.assertEqual(tuple(app.block["values"]), ("20 ms", "40 ms", "50 ms"))
+        app.values["formant"].set(.5)
+        app.block.set("50 ms")
+        app.refresh_all()
+        self.assertEqual((app.current_mode(), app.block.get()), ("sdk:cuda", "50 ms"))
+        app.remember()
+        app = self.launch()
+        self.assertEqual((app.current_mode(), app.block.get()), ("sdk:cuda", "50 ms"))
+        with patch("lite_app.mp") as mp:
+            app.start(False)
+            request = mp.Process.call_args.kwargs["args"][0]
+            self.assertEqual((request["mode"], request["formant"]), ("sdk:cuda", .5))
+            self.assertFalse(request["content_gpu"])
+            self.assertEqual(str(app.live_widgets["formant"]["state"]), "disabled")
+            app.reset(["formant", "pitch"])
+            self.assertEqual(app.values["formant"].get(), .5)
+            self.assertEqual(str(app.kinds["sdk"]["state"]), "disabled")
+            app.process = None
+            app.lock(False)
+        self.assertEqual(str(app.live_widgets["formant"]["state"]), "normal")
+        app.kinds["rvc"].invoke()
+        self.assertEqual((app.current_mode(), app.block.get()), ("auto", "160 ms"))
+        app.kinds["sdk"].invoke()
+        self.assertEqual(app.block.get(), "50 ms")
+        app.engine.current(1)
+        app.show_mode()
+        app.block.set("240 ms")
+        app.engine.current(0)
+        app.show_mode()
+        self.assertEqual(app.block.get(), "40 ms")
+
+    def test_sdk_split_files_and_beatrice_remain_separate(self):
+        self.checkpoint()
+        enc = self.checkpoint("pair.enc.onnx")
+        self.checkpoint("pair.dec.onnx")
+        pack = self.pack()
+        self.enterContext(patch("lite_app.sdk_variant", return_value="native"))
+        app = self.launch()
+        app.kinds["sdk"].invoke()
+        self.assertEqual(app.current_mode(), "sdk:cpu")
+        self.assertEqual(app.model.suffix, ".pth")
+        app.configure_model(enc)
+        self.assertFalse(app.sdk_selected)
+        self.assertEqual(app.current_mode(), "auto")
+        self.assertEqual(app.model, enc)
+        app.switch("sdk")
+        app.configure_model(pack)
+        self.assertEqual(app.kind, "beatrice")
+        self.assertFalse(app.sdk_selected)
+
+    def test_missing_sdk_does_not_start_conversion(self):
+        self.checkpoint()
+        self.enterContext(patch("lite_app.sdk_variant", return_value=None))
+        app = self.launch(dict(sdk_selected=True, sdk_root="moved"))
+        self.assertFalse(app.sdk_selected)
+        with patch.object(app, "connect_sdk") as dialog:
+            app.kinds["sdk"].invoke()
+            dialog.assert_called_once()
+        self.assertEqual(app.current_mode(), "auto")
 
     def test_legacy_rvc_settings_and_independent_engine_profiles(self):
         from lite_workspace import ECO

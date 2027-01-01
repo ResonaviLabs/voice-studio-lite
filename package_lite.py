@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.3.3-preview"
+VERSION = "0.4.0-preview"
 TOP = "VoiceStudio-Lite"
 SOURCE = """
 Voice Studio Lite.bat
@@ -13,6 +13,7 @@ bootstrap.py
 adapters.py
 audio_io.py
 lite_app.py
+lite_sdk.py
 lite_ui.py
 lite_workspace.py
 lite_library.py
@@ -37,6 +38,8 @@ assets/denoise/fastenhancer/fastenhancer_t.onnx
 requirements.txt
 README.md
 README.ko.md
+docs/SDK_COMPARISON.md
+docs/SDK_COMPARISON.ko.md
 NOTICE.md
 beatrice_engine/__init__.py
 beatrice_engine/_vst.py
@@ -54,9 +57,11 @@ converter/rvc/transforms.py
 """.strip().splitlines()
 
 
-def build():
-    out = ROOT.parent/f"{TOP}-v{VERSION}.zip"
-    runtime = ROOT / ".runtime"
+def build(runtime=None, destination=None):
+    directory = Path(destination or ROOT.parent).resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    out = directory/f"{TOP}-v{VERSION}.zip"
+    runtime = Path(runtime or ROOT/".runtime").resolve()
     meta = json.loads((runtime/"PYTHON_RUNTIME.json").read_text(encoding="utf-8-sig"))
     assert hashlib.sha256((runtime/"python/python.exe").read_bytes()).hexdigest() == meta["python_exe_sha256"]
     with ZipFile(out, "w", compression=ZIP_DEFLATED, compresslevel=6) as z:
@@ -87,17 +92,13 @@ def build():
         meta["files_sha256"] = files
         z.writestr(TOP+"/.runtime/PYTHON_RUNTIME.json", json.dumps(meta,indent=2))
     verify(out)
-    prior = ROOT.parent / "VoiceStudio-Lite-v0.1.0-preview.zip"
-    if not prior.exists():
-        return out
-    with ZipFile(prior) as previous, ZipFile(out) as current:
-        patch = out.with_name(f"{TOP}-v{VERSION}-update.zip")
-        with ZipFile(patch, "w", compression=ZIP_DEFLATED, compresslevel=6) as update:
-            for name in SOURCE:
-                n = TOP+"/"+name
-                data = current.read(n)
-                if n not in previous.namelist() or previous.read(n) != data:
-                    update.writestr(n, data)
+    # Keep the update independent of any particular old install. Include the
+    # complete public source set, never Python, settings, models or the SDK.
+    patch = out.with_name(f"{TOP}-v{VERSION}-update.zip")
+    with ZipFile(out) as current, ZipFile(patch, "w", compression=ZIP_DEFLATED, compresslevel=6) as update:
+        for name in SOURCE:
+            n = TOP+"/"+name
+            update.writestr(n, current.read(n))
     verify(patch)
     return out
 
@@ -122,4 +123,8 @@ def verify(out):
 
 
 if __name__ == "__main__":
-    build()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--runtime", type=Path, help="Verified .runtime folder with PYTHON_RUNTIME.json")
+    parser.add_argument("--destination", type=Path, help="ZIP output directory")
+    build(**vars(parser.parse_args()))

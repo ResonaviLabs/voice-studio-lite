@@ -58,9 +58,14 @@ class VoiceChain:
         return self.noise.latency_samples / 48 if self.noise else 0.
 
     def close(self):
-        if self.noise is not None:
-            self.noise.close()
-            self.noise = None
+        try:
+            if self.noise is not None:
+                self.noise.close()
+                self.noise = None
+        finally:
+            if self.engine is not None and (not self.rvc or getattr(self.engine, "is_sdk", False) is True):
+                engine, self.engine = self.engine, None
+                engine.close()
 
     def process(self, x, controls: Controls):
         if controls.input_db:

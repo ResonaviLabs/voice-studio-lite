@@ -31,6 +31,44 @@ def hardware():
     return data
 
 
+def prepare_chain(request, progress):
+    """Open exactly one inference engine in the worker. The chain owns it."""
+    from lite_effects import VoiceChain
+    model = Path(request["model"])
+    mode, block = request["mode"], request["block"]
+    beatrice = model.suffix.lower() == ".toml"
+    sdk = not beatrice and str(mode).startswith("sdk:")
+    denoise = request.get("denoise", False)
+    pitch_method = request.get("pitch_method", "rmvpe")
+    if not sdk and (not beatrice or denoise):
+        try:
+            import onnxruntime  # noqa: F401
+        except (ImportError, OSError) as exc:
+            from bootstrap import ort_failure_message
+            raise RuntimeError(ort_failure_message(exc)) from exc
+
+    if sdk:
+        from lite_sdk import SdkStream
+        engine = route = SdkStream(model, mode, block, pitch_method=pitch_method,
+                                   formant=request.get("formant", 0), progress=progress,
+                                   sdk_root=request.get("sdk_root"))
+    else:
+        from lite_engine import prepare
+        engine, route = prepare(model, Path(request["cache"]), mode, block,
+                                request["voice"], request["check"], progress,
+                                pitch_method=pitch_method)
+    try:
+        if route and not sdk and not request["check"]:
+            engine.prepare_content_gpu(bool(request.get("content_gpu")))
+        if denoise:
+            progress("FastEnhancer Tiny 준비 중")
+        return engine, route, VoiceChain(engine, rvc=route is not None, denoise=denoise)
+    except BaseException:
+        if sdk or beatrice:
+            engine.close()
+        raise
+
+
 def run(request, stop, params, events):
     os.environ["OPENBLAS_NUM_THREADS"] = "1"
     engine = route = chain = None
@@ -41,41 +79,27 @@ def run(request, stop, params, events):
         events.put(("info", str(text).splitlines()[-1][:160]))
 
     try:
-        from lite_engine import prepare, benchmark
-        model = Path(request["model"])
-        ms = request["block"]
-        check = request["check"]
-        if model.suffix.lower() != ".toml" or request.get("denoise"):
-            try:
-                import onnxruntime as ort
-            except (ImportError, OSError) as exc:
-                from bootstrap import ort_failure_message
-                raise RuntimeError(ort_failure_message(exc)) from exc
-        engine, route = prepare(model, Path(request["cache"]), request["mode"], ms,
-                                request["voice"], check, progress, pitch_method=request.get("pitch_method", "rmvpe"))
+        from lite_engine import benchmark
+        ms, check = request["block"], request["check"]
+        engine, route, chain = prepare_chain(request, progress)
         if stop.is_set():
             return
-        if route and not check:
-            engine.prepare_content_gpu(bool(request.get("content_gpu")))
-            if stop.is_set():
-                return
-        from lite_effects import VoiceChain
-        if request.get("denoise"):
-            progress("FastEnhancer Tiny 준비 중")
-        chain = VoiceChain(engine, rvc=route is not None, denoise=request.get("denoise", False))
         if check:
             controls = Controls(*params[:])
             result = benchmark(engine, route, ms, count=40, progress=progress,
                                process=lambda x: chain.process(x, controls))
             result["effects"] = chain.report(controls)
             result.update(hardware())
-            if route:
+            if route and route is not engine:
+                import onnxruntime as ort
                 result["onnxruntime"] = ort.__version__
             events.put(("result", result))
             return
 
         from audio_io import AudioLoop, devices
-        if route and route.economy:
+        if route is engine:
+            used = "Resonavi Voice  ·  " + "  ·  ".join(route.summary().values())
+        elif route and route.economy:
             engine.skip_silence = True
             tracker = "AstraF0" if engine.pitch_method == "astraf0" else "RMVPE"
             used = f"CPU 절약  ·  {route.threads}스레드  ·  {tracker}  ·  문맥 120 ms"
@@ -159,8 +183,6 @@ def run(request, stop, params, events):
     finally:
         if chain is not None:
             chain.close()
-        if engine is not None and route is None:
-            engine.close()
 
 
 def save_result(folder, result):

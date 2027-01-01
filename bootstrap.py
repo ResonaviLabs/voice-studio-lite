@@ -22,8 +22,8 @@ ORT_PROBE = (
 
 def ort_failure_message(error):
     return (
-        "RVC와 AI 잡음 제거에 필요한 ONNX Runtime을 불러오지 못했어요. "
-        "Beatrice 2는 AI 잡음 제거를 끄고 사용할 수 있어요.\n"
+        "RVC · ONNX와 AI 잡음 제거에 필요한 ONNX Runtime을 불러오지 못했어요. "
+        "Beatrice 2와 SDK 기본 CPU, DirectX 12, CUDA 모드에서는 AI 잡음 제거를 끄고 사용할 수 있어요.\n"
         "DLL 오류가 나면 Microsoft Visual C++ 재배포 가능 패키지(x64)를 설치하거나 복구한 뒤 "
         "Lite를 다시 실행하세요. https://aka.ms/vc14/vc_redist.x64.exe\n"
         f"{error}"

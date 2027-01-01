@@ -296,7 +296,12 @@ def benchmark(engine, route, block_ms, pitch=0, formant=0, count=30, progress=pr
                   engine="RVC" if route else "Beatrice 2", source="synthetic",
                   devices=route.summary() if route else {"VST3": "CPU"},
                   comparison=route.stats if route else {})
-    if route is not None:
+    if route is engine and route is not None:
+        report.update(profile="resonavi-voice", backend=engine.mode, sdk_abi=1,
+                      lookahead_ms=engine.lookahead_ms, fade_ms=engine.crossfade_ms,
+                      pitch_method=engine.pitch_method, model_rate_hz=engine.rate,
+                      shared_gpu_buffers=bool(engine.shared_active))
+    elif route is not None:
         report["ort_intra_op_threads"] = route.threads
         report["profile"] = "eco" if route.economy else "standard"
         report["context_ms"] = 120 if route.economy else 320

@@ -35,3 +35,5 @@ phone_key.txt
 *.safetensors
 *.ckpt
 *.index
+/sdk/
+/dist/

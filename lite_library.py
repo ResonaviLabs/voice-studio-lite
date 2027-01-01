@@ -104,3 +104,67 @@ def model_labels(paths) -> list[str]:
         labels.append(label)
         used.add(label.casefold())
     return labels
+
+
+def _valid_gain(value):
+    return type(value) in (int, float) and -30 <= value <= 12
+
+
+def valid_preset_name(value):
+    return isinstance(value, str) and 0 < len(value) <= 40 and value == value.strip() and value.isprintable()
+
+
+class ModelVolumes:
+    """Only output gain follows the model. Preserve the pre-migration global gain."""
+
+    def __init__(self, models_dir, state):
+        self.root = models_dir.resolve()
+        self.current = None
+        raw = state.get("model_volumes")
+        raw = raw if isinstance(raw, dict) else {}
+        live = state.get("live")
+        live = live if isinstance(live, dict) else {}
+        legacy = live.get("output_db", state.get("출력 음량", 0))
+        baseline = raw.get("baseline", 0) if "model_volumes" in state else legacy
+        self.baseline = baseline if _valid_gain(baseline) else 0
+        self.items = {}
+        items = raw.get("items")
+        if isinstance(items, dict):
+            for key, entry in items.items():
+                if not isinstance(entry, dict):
+                    continue
+                value, names = entry.get("latest"), entry.get("presets")
+                self.items[key] = dict(
+                    latest=value if _valid_gain(value) else self.baseline,
+                    presets={k: v for k, v in names.items() if valid_preset_name(k) and _valid_gain(v)}
+                    if isinstance(names, dict) else {})
+
+    def select(self, kind, path, speaker):
+        # list_model_paths resolves the path and normalizes split ONNX pairs.
+        key = None
+        if path and (kind == "rvc" or speaker >= 0):
+            source = path.relative_to(self.root) if path.is_relative_to(self.root) else path
+            key = f"{kind}:{speaker if kind == 'beatrice' else 0}:{os.path.normcase(source)}"
+        if self.current == key:
+            return False
+        self.current = key
+        if key is not None:
+            self.items.setdefault(key, dict(latest=self.baseline, presets={}))
+        return True
+
+    @property
+    def latest(self):
+        return self.items[self.current]["latest"] if self.current else self.baseline
+
+    @property
+    def presets(self):
+        return self.items[self.current]["presets"] if self.current else {}
+
+    def change(self, value):
+        if self.current and _valid_gain(value) and value != self.latest:
+            self.items[self.current]["latest"] = value
+            return True
+        return False
+
+    def export(self):
+        return dict(baseline=self.baseline, items=self.items)

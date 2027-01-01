@@ -1,10 +1,12 @@
-# Voice Studio Lite 0.3.3 Preview
+# Voice Studio Lite 0.4.0 Preview
 
 **English** · [한국어](README.ko.md)
 
-Voice Studio Lite converts microphone audio in real time on **Windows 10/11 x64**. Use an RVC v2 model with ONNX Runtime on the CPU or a DirectML GPU, or install Beatrice 2 from the app. Lite runs independently of [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community) and keeps its own settings.
+Voice Studio Lite converts microphone audio in real time on **Windows 10/11 x64**. Choose the default ONNX engine, connect Resonavi Voice SDK for direct RVC inference, or install Beatrice 2 from the app. Lite runs independently of [Voice Studio Community](https://github.com/ResonaviLabs/voice-studio-community) and keeps its own settings.
 
-**[Download for Windows x64](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.3.3-preview/VoiceStudio-Lite-v0.3.3-preview.zip)** · [Update ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.3.3-preview/VoiceStudio-Lite-v0.3.3-preview-update.zip) · [Release notes and SHA-256 checksums](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.3.3-preview)
+**[Download for Windows x64](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.4.0-preview/VoiceStudio-Lite-v0.4.0-preview.zip)** · [Update ZIP](https://github.com/ResonaviLabs/voice-studio-lite/releases/download/v0.4.0-preview/VoiceStudio-Lite-v0.4.0-preview-update.zip) · [Release notes and SHA-256 checksums](https://github.com/ResonaviLabs/voice-studio-lite/releases/tag/v0.4.0-preview)
+
+This preview adds engine selection and per-model output volume presets. [Compare speed, memory, measured cable delay and audio output](docs/SDK_COMPARISON.md).
 
 <a id="처음-실행하기"></a>
 
@@ -16,11 +18,27 @@ Voice Studio Lite converts microphone audio in real time on **Windows 10/11 x64*
 4. Check **마이크 입력** (microphone) and **변환 출력** (converted output). Start with WASAPI shared mode at 48 kHz. If the devices fail to open, try MME. Click **변환 시작** (start conversion).
 5. For Discord, send Lite's output to the playback endpoint of an installed virtual cable and select its recording endpoint as the Discord input. For example, use **CABLE Input** in Lite and **CABLE Output** in Discord. The ZIP does not include a cable driver. Use headphones for monitoring.
 
-**Updating from Lite 0.1.0–0.3.2**
+**Updating from Lite 0.1.0–0.3.3**
 
 Close Lite and back up the installation. Copy the contents of the update ZIP's `VoiceStudio-Lite` folder into the folder that contains `Voice Studio Lite.bat`. Keep `.cache`, `.venv` and `models` in place. This patch is for Lite only.
 
 ## RVC v2
+
+### Connect Resonavi Voice SDK
+
+1. Extract a separate [Resonavi Voice Preview 1](https://github.com/ResonaviLabs/resonavi-voice/releases/tag/v0.1.0-preview.1) Windows x64 package. **Native** supports native CPU and DirectX 12. **Full** adds CUDA, DirectML and ONNX CPU. Both require an x86-64-v3 CPU. CUDA requires an NVIDIA driver compatible with CUDA 12.8.
+2. Select **RVC · SDK → 폴더 선택** (choose folder). Point to the SDK root containing `SHA256SUMS` and `bin`. You can reuse an existing SDK or extract it into `sdk/` beside the Lite launcher. Lite saves the selected path locally. Choose **SDK 연결** to change it.
+3. Open your model, select an SDK device and block size and click **성능 검사**. Select the same block length on both engines for a comparison.
+
+The SDK reads speaker 0 directly from supported 32 or 48 kHz RVC v2 F0 models. It accepts uncompressed `torch.save` ZIPs up to 256 MiB with a subset of protocol 2 tensors. This skips the initial ONNX export. Opening a split ONNX pair selects **RVC · ONNX**. If a checkpoint or device is unsupported, return to **RVC · ONNX**. These settings stay outside your model files.
+
+- CUDA supports 20, 40 and 50 ms blocks. Other SDK routes also support 60, 120, 160 and 240 ms. The SDK uses 120 ms of lookahead at 50 ms and 40 ms at other sizes. Account for this when comparing latency.
+- Stop SDK conversion to change formant. Pitch, gain and gate remain live. SDK CUDA allows content mode switching without the extra GPU preparation option.
+- Lite applies its existing input gain, FastEnhancer Tiny, gate and output gain once each. Denoising uses Python ONNX Runtime when enabled. Lite still uses Python for the interface and audio.
+
+### RVC · ONNX
+
+This is the default path. Automatic per-stage device selection and CPU economy mode apply to this engine.
 
 | Model | How to open it |
 | --- | --- |
@@ -60,9 +78,15 @@ AI denoising starts off, so Lite skips loading the model and adds no denoising d
 
 The bottom status indicators open the corresponding settings. **다크 모드** (dark mode) works during conversion. The value in ms at the top shows the selected audio block size.
 
+### Output volume by model
+
+On the **Voice** tab, **모델별 출력 음량** automatically remembers the last output gain for each RVC model file and each speaker in a Beatrice 2 pack. A model without saved settings starts with your previous shared output level, or 0 dB on a fresh installation.
+
+Use **저장** to name the current level. Select a name and use **불러오기** to recall it during conversion. **삭제** removes the selected preset and keeps the current level. Presets leave pitch, input gain, denoising, gate, monitoring and audio devices unchanged.
+
 ## Performance and latency
 
-Start RVC at **240 ms**. If processing finishes comfortably within each block, try **160 → 120 → 80 ms**. Shorter context and transitions can change pronunciation and tone.
+Start RVC · ONNX at **240 ms**. If processing finishes comfortably within each block, try **160 → 120 → 80 ms**. Shorter context and transitions can change pronunciation and tone.
 
 | Reading | Meaning |
 | --- | --- |
@@ -75,7 +99,7 @@ The benchmark measures 40 consecutive blocks after warm-up. It includes the curr
 
 End-to-end latency also includes collecting one input block, RVC waveform alignment (about 30–40 ms, or 20–30 ms in CPU economy mode), a 10–60 ms playback reserve based on the first block and the latency of your devices and cable. Heat and gaming load can change results.
 
-### CPU and GPU selection
+### ONNX CPU and GPU selection
 
 - **자동** (automatic) compares the CPU with GPUs that Windows exposes through [DirectML](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html). Intel Iris Xe, UHD, AMD Radeon and NVIDIA support depends on DirectX 12, the driver and model operations. Some operations may run on the CPU.
 - Lite measures content extraction, pitch tracking, encoding and synthesis separately. It uses one warm-up and the median of four runs per stage. It checks output shape, finite values and relative RMS error within 3% of the CPU result. Automatic mode switches only when a candidate cuts processing time by more than 5%. Listen to the result as well.
@@ -88,7 +112,7 @@ Select **연산 장치 → CPU 절약 · 구형 PC** (CPU economy) for RVC, turn
 
 Economy mode reduces past context from 320 to 120 ms and crossfade from 30 to 20 ms. It synthesizes only the span needed for the current formant shift, which may change the tone at joins. Automatic and CPU-only modes retain the original settings.
 
-During live RVC conversion, Lite can skip inference when the input, retained history and overlap are all exactly zero. It resumes with the first nonzero block. A noisy microphone may prevent this unless the gate is active. Benchmarks always run inference.
+During live ONNX conversion, Lite can skip inference when the input, retained history and overlap are all exactly zero. It resumes with the first nonzero block. A noisy microphone may prevent this unless the gate is active. Benchmarks always run inference.
 
 ### Startup errors
 
